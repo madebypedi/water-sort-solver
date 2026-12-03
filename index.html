@@ -1,0 +1,2770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Water Sort Solver</title>
+<meta name="description" content="Upload a Water Sort screenshot and get the moves, hidden ? layers included. Powered by Pedi.">
+<meta name="theme-color" content="#0b1013">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Water Sort">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* one visual world: a dim lab bench, the liquid colours are the only bright things */
+  --bench: #0d1216;
+  --panel: #151c22;
+  --panel-2: #1c252d;
+  --line: #2a3640;
+  --ink: #e6edf2;
+  --muted: #8b9aa6;
+  --accent: #f2a93b;       /* amber, like the game's booster button */
+  --accent-ink: #1a1206;
+  --to: #4fd1c5;           /* target tube marker */
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --display: "Chakra Petch", "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --cell-h: 30px;
+  --tube-w: 42px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+/* the display face has no Cyrillic or Chinese letters: use the body face for those languages */
+html:lang(ru), html:lang(zh-CN) { --display: var(--body); }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bench); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45; }
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 10px 16px 40px; display: grid; gap: 12px; }
+header.topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.hint { color: var(--muted); font-size: 13px; }
+#nojs { background: #3a2a10; color: #ffd58a; padding: 12px 16px; font: 15px/1.45 system-ui, -apple-system, sans-serif; border-radius: 10px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+#nojs a { color: #fff; }
+#nojs .nojs-more { font-size: 13px; opacity: .85; }
+#nojs-err:empty { display: none; }
+.js-ok #nojs { display: none; }
+html:not(.js-ok) .needs-js { display: none !important; }
+.inapp { margin: 0; padding: 8px 12px; border-radius: 8px; background: rgba(251,191,36,.1); color: var(--warn); font-size: 13px; }
+.langpick select { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; cursor: pointer; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+h1 { font-family: var(--display); font-weight: 700; font-size: 21px; letter-spacing: .02em; margin: 0; text-wrap: balance; }
+h1 .acc { color: var(--accent); }
+.sub { color: var(--muted); margin: 0; max-width: 62ch; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; }
+
+/* upload */
+.drop { border: 1px solid var(--accent); border-radius: 8px; padding: 5px 12px 5px 6px; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 14px; transition: background .15s; }
+body.dragging .drop { outline: 2px dashed var(--accent); outline-offset: 3px; }
+.drop:hover, .drop.over { background: #ffb84d; }
+.drop .thumb { width: 20px; height: 30px; border-radius: 4px; background: rgba(0,0,0,.25) center/cover no-repeat; flex: none; display: grid; place-items: center; font-size: 15px; }
+#file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.status { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; background: var(--panel-2); font-size: 14px; }
+.status[hidden] { display: none; }
+.status .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex: none; background: var(--muted); }
+.status.busy .dot { background: var(--accent); animation: pulse 1s infinite ease-in-out; }
+.status.ok .dot { background: var(--good); }
+.status.warn .dot { background: var(--warn); }
+.status.bad .dot { background: var(--bad); }
+.status ul { margin: 4px 0 0; padding-left: 18px; }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .status.busy .dot { animation: none; } * { transition: none !important; } }
+
+/* board */
+.boardhead { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-family: var(--mono); font-size: 12px; padding: 3px 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip b { color: var(--ink); font-weight: 500; }
+.rack { display: grid; gap: 32px; padding: 28px 0 4px; --gap: 14px; }
+.rrow { display: flex; flex-wrap: nowrap; justify-content: center; gap: var(--gap); }
+.tip { position: fixed; z-index: 20; background: #0b1013; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; display: grid; gap: 6px; min-width: 170px; box-shadow: 0 8px 24px rgba(0,0,0,.5); pointer-events: none; }
+.tip .h { font-family: var(--display); font-weight: 600; font-size: 14px; }
+.tip .o { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: center; }
+.tip .o .pc { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tip .o.top { font-weight: 600; }
+.tip .f { color: var(--muted); font-size: 12px; }
+.cell.hid { cursor: pointer; }
+.cell { cursor: pointer; }
+.cell.hid:hover, .cell.hid:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tube { background: none; border: 0; padding: 0; display: grid; justify-items: center; gap: 6px; position: relative; cursor: default; transition: transform .18s; }
+.editing .tube { cursor: pointer; }
+.glass { width: var(--tube-w); padding: 6px 4px 8px; border: 2px solid #5b6b78; border-top-width: 3px; border-radius: 6px 6px 22px 22px; background: linear-gradient(90deg, rgba(255,255,255,.05), rgba(255,255,255,0) 40%, rgba(255,255,255,.06)); display: flex; flex-direction: column-reverse; gap: 0; overflow: hidden; }
+.cell { height: var(--cell-h); width: 100%; position: relative; display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: calc(var(--cell-h) * 0.6); }
+.cell.slot { background: transparent; }
+.cell.hid { background: #0b1013; color: #f3f6f8; }
+.glass .cell:first-child { border-radius: 0 0 16px 16px; }
+.cell .guess { position: absolute; right: 2px; bottom: 2px; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #0b1013; box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+.editing .cell:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tube .num { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.tube.src { transform: translateY(-14px); }
+.tube.src .glass { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(242,169,59,.25); }
+.tube.dst .glass { border-color: var(--to); box-shadow: 0 0 0 3px rgba(79,209,197,.22); }
+.tube .tag { position: absolute; top: -22px; font-family: var(--display); font-weight: 700; font-size: 11px; letter-spacing: .1em; padding: 1px 6px; border-radius: 4px; }
+.tube.src .tag { background: var(--accent); color: var(--accent-ink); top: -22px; }
+.tube.dst .tag { background: var(--to); color: #062320; }
+.tube.done .glass { border-color: #3e8f5f; }
+.legend { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.legend .mini { width: 10px; height: 10px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
+
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 500; font-size: 14px; }
+.btn:hover { border-color: #46566300; background: #26313b; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { background: #ffb84d; }
+.btn.on { border-color: var(--accent); color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.big { padding: 12px 18px; font-size: 16px; }
+
+/* moves */
+.now { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 14px; }
+.now-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.now .count { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill.good { color: var(--good); border-color: rgba(74,222,128,.4); }
+.pill { font-size: 11px; color: var(--warn); border: 1px solid rgba(251,191,36,.35); border-radius: 99px; padding: 2px 8px; }
+.pour { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+.tb { display: grid; justify-items: center; gap: 2px; min-width: 66px; padding: 8px 10px 10px; border-radius: 10px; }
+.tb small { font-size: 10px; font-weight: 600; letter-spacing: .1em; color: var(--muted); }
+.tb b { font-family: var(--mono); font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.tb.a { background: rgba(242,169,59,.12); box-shadow: inset 0 0 0 1px rgba(242,169,59,.6); }
+.tb.a b { color: var(--accent); }
+.tb.b { background: rgba(79,209,197,.10); box-shadow: inset 0 0 0 1px rgba(79,209,197,.55); }
+.tb.b b { color: var(--to); }
+.flow { display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.liq { position: relative; display: block; width: 100%; height: 12px; border-radius: 99px 0 0 99px; background: var(--liq); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); margin-right: 10px; }
+.liq::after { content: ""; position: absolute; right: -10px; top: 50%; transform: translateY(-50%); border-left: 12px solid var(--liq); border-top: 11px solid transparent; border-bottom: 11px solid transparent; }
+.flow .lbl { font-size: 14px; text-align: center; overflow-wrap: anywhere; }
+.flow .lbl b { font-family: var(--mono); }
+.now .note { font-size: 13px; color: var(--warn); background: rgba(251,191,36,.08); border-radius: 8px; padding: 8px 10px; }
+.actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.btn.ghost { background: transparent; }
+.btn.ghost:disabled { opacity: .35; }
+.prog { height: 4px; border-radius: 99px; background: rgba(255,255,255,.06); overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .2s; }
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; flex: none; box-shadow: 0 0 0 1px rgba(255,255,255,.3); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.mlist { display: grid; gap: 6px; }
+.mhead { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); padding: 0 2px; }
+ol.moves { list-style: none; margin: 0; padding: 2px; display: grid; gap: 2px; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #34424e transparent; font-variant-numeric: tabular-nums; }
+ol.moves::-webkit-scrollbar { width: 6px; }
+ol.moves::-webkit-scrollbar-thumb { background: #34424e; border-radius: 99px; }
+ol.moves li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding: 7px 10px; border-radius: 8px; font-size: 14px; }
+ol.moves li .n { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 22px; text-align: right; }
+ol.moves li .mv { display: inline-flex; align-items: center; gap: 6px; }
+ol.moves li .tn { font-family: var(--mono); font-size: 13px; min-width: 26px; text-align: center; padding: 1px 6px; border-radius: 5px; }
+ol.moves li .tn.a { background: rgba(242,169,59,.14); color: var(--accent); }
+ol.moves li .tn.b { background: rgba(79,209,197,.12); color: var(--to); }
+ol.moves li .ar { color: var(--muted); }
+ol.moves li .amt { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+ol.moves li .rv { flex-basis: 100%; padding-left: 56px; color: var(--warn); font-size: 12px; }
+ol.moves li.cur { background: rgba(242,169,59,.10); box-shadow: inset 3px 0 0 var(--accent); }
+ol.moves li.past { opacity: .45; }
+ol.moves li.past .n { color: var(--good); }
+ol.moves.full { margin-top: 8px; max-height: 320px; }
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.empty { color: var(--muted); font-size: 14px; }
+
+/* sheet (colour picker / reveal) */
+.sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; align-items: end; justify-items: center; z-index: 10; padding: 16px; }
+.sheet-bg[hidden] { display: none; }
+.sheet { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 14px; margin-bottom: max(0px, env(safe-area-inset-bottom)); }
+@media (min-width: 700px) { .sheet-bg { align-items: center; } }
+.sheet h3 { margin: 0; font-family: var(--display); font-size: 19px; }
+.sheet p { margin: 0; color: var(--muted); font-size: 14px; }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.swatch { border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 8px; cursor: pointer; display: grid; gap: 6px; justify-items: start; text-align: left; font-size: 13px; }
+.swatch:hover { border-color: var(--accent); }
+.swatch .c { width: 100%; height: 22px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
+.swatch .p { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.swatch.hidq .c { background: #0b1013; display: grid; place-items: center; font-family: var(--display); font-weight: 700; color: #fff; }
+.edit-extra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.edit-extra label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.edit-extra input[type=color] { width: 34px; height: 28px; border: 1px solid var(--line); border-radius: 6px; background: none; padding: 0; }
+.edit-extra input[type=text] { width: 110px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); padding: 5px 8px; font: inherit; font-size: 13px; }
+.shot { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; max-height: 520px; margin: 0 auto; }
+.dock { display: none; }
+@media (max-width: 860px) {
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(21,28,34,.97); border-top: 1px solid var(--line); }
+  .dock[hidden] { display: none !important; }
+  .dock .say { flex: 1; font-family: var(--display); font-weight: 600; font-size: 17px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dock .t { padding: 0 6px; border-radius: 5px; font-family: var(--mono); font-size: 15px; }
+  .dock .t.a { background: var(--accent); color: var(--accent-ink); }
+  .dock .t.b { background: var(--to); color: #062320; }
+  .wrap { padding-bottom: 96px; }
+}
+.blist { display: grid; gap: 10px; max-height: 620px; overflow: auto; margin-top: 10px; padding-right: 4px; }
+.bkey { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; }
+.bkey b.up { color: var(--accent); } .bkey b.dn { color: var(--to); }
+.bline { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; background: var(--panel-2); }
+.bline.cur { border-color: var(--accent); }
+.bline.past { opacity: .5; }
+.bhead { font-size: 13px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.bhead .n { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.bhead .rv { color: var(--warn); font-size: 12px; }
+.bpair { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.barrow { font-size: 22px; color: var(--muted); font-family: var(--display); }
+.mini { display: grid; gap: 6px; }
+.mrow { display: flex; gap: 3px; justify-content: center; }
+.mt { display: grid; justify-items: center; gap: 1px; }
+.mk { height: 12px; font-size: 12px; line-height: 12px; font-weight: 700; }
+.mk.up { color: var(--accent); } .mk.dn { color: var(--to); }
+.mg { width: 13px; border: 1px solid #5b6b78; border-radius: 2px 2px 6px 6px; display: flex; flex-direction: column-reverse; padding: 1px; overflow: hidden; }
+.mc { height: 8px; flex: none; }
+.mc.h { background: #0b1013; color: #c9d1d8; font-size: 7px; line-height: 8px; text-align: center; font-weight: 700; }
+.mc.g { outline: 1px dashed rgba(255,255,255,.95); outline-offset: -1px; }
+.mt.src .mg { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mt.dst .mg { border-color: var(--to); box-shadow: 0 0 0 1px var(--to); }
+.mt.rev .mg { box-shadow: 0 0 0 1px var(--warn); }
+.mn { font-family: var(--mono); font-size: 8px; color: var(--muted); line-height: 9px; }
+.sig { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 18px 0 4px; color: var(--muted); font-size: 13px; letter-spacing: .02em; }
+.sig b { font-family: var(--display); font-weight: 700; font-size: 15px; color: var(--accent); letter-spacing: .06em; }
+.how { color: var(--muted); font-size: 13px; margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+</style>
+<script>
+  // If the page's code fails to start, say why inside the warning banner (it stays visible).
+  window.addEventListener('error', function (e) {
+    var d = document.getElementById('nojs-err');
+    if (d && !document.documentElement.classList.contains('js-ok')) d.textContent = 'Error: ' + (e.message || e) + (e.lineno ? ' (line ' + e.lineno + ')' : '');
+  });
+</script>
+</head>
+<body>
+<div id="nojs" role="alert">
+  <b>This page can't run here.</b>
+  <div>Previews inside Telegram, the Files app and other apps don't run the page's code, so uploading does nothing. Open the online version in Safari or Chrome: <a href="https://madebypedi.github.io/water-sort-solver/">https://madebypedi.github.io/water-sort-solver/</a>. On a computer, open this file in Chrome, Safari, Edge or Firefox.</div>
+  <div class="nojs-more">TR: Bu önizleme sayfayı çalıştıramaz, yükleme bir şey yapmaz. Çevrimiçi sürümü Safari veya Chrome'da açın (yukarıdaki bağlantı). · RU: Этот просмотр не запускает страницу, загрузка не работает. Откройте онлайн-версию в Safari или Chrome (ссылка выше). · 中文：此预览无法运行本页，上传不会有反应。请用 Safari 或 Chrome 打开上面的在线版本链接。</div>
+  <div id="nojs-err" class="nojs-more"></div>
+</div>
+<div class="wrap">
+  <header class="topbar">
+    <h1><span data-i18n="h1a">Water Sort</span> <span class="acc" data-i18n="h1b">Solver</span></h1>
+    <div class="bar-actions needs-js">
+      <label class="drop" id="drop" for="file">
+        <span class="thumb" id="thumb">＋</span>
+        <span id="drop-title">Upload screenshot</span>
+      </label>
+      <span class="hint" data-i18n="hint">or paste / drop an image</span>
+      <button class="btn" id="btn-reread" type="button" hidden data-i18n="readClaude">Read with Claude</button>
+      <label class="langpick"><span class="sr" data-i18n="lang">Language</span><select id="lang"></select></label>
+    </div>
+  </header>
+  <input type="file" id="file" accept="image/*">
+  <p class="inapp" id="inapp" hidden data-i18n="inapp"></p>
+
+  <div class="grid needs-js">
+    <!-- LEFT: input + board -->
+    <section class="card" aria-labelledby="h-board">
+      <div class="status" id="status" hidden><span class="dot"></span><div id="status-text"></div></div>
+
+      <div class="boardhead">
+        <h2 id="h-board" data-i18n="board">Board</h2>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div id="board-wrap">
+        <div class="rack" id="rack"></div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="tools">
+        <button class="btn" id="btn-edit" type="button">Edit tubes &amp; colours</button>
+        <button class="btn" id="btn-addtube" type="button" data-i18n="addTube">+ Empty tube</button>
+        <button class="btn" id="btn-restart" type="button" hidden></button>
+        <button class="btn" id="btn-shot" type="button" hidden>Show screenshot</button>
+      </div>
+      <div class="edit-extra" id="edit-extra" hidden>
+        <label><span data-i18n="layersPerTube">Layers per tube</span>
+          <button class="btn" type="button" id="cap-minus">−</button>
+          <span id="cap-val" style="font-family:var(--mono)">4</span>
+          <button class="btn" type="button" id="cap-plus">+</button>
+        </label>
+        <label><span data-i18n="newColourLabel">New colour</span> <input type="text" id="new-name" placeholder="name"> <input type="color" id="new-hex" value="#3fa7ff"></label>
+        <button class="btn" type="button" id="btn-addcolor" data-i18n="addColour">Add colour</button>
+        <span class="empty" data-i18n="editHint">Tap empty space in a tube to add a layer, or to delete that tube.</span>
+      </div>
+      <img class="shot" id="shot" alt="Your uploaded screenshot" hidden>
+    </section>
+
+    <!-- RIGHT: moves -->
+    <section class="card" aria-labelledby="h-moves">
+      <h2 id="h-moves" data-i18n="moves">Moves</h2>
+      <div id="plan"><p class="empty">Upload a screenshot to get moves.</p></div>
+      <ol class="how">
+        <li data-i18n-html="how1"></li>
+        <li data-i18n-html="how2"></li>
+        <li data-i18n-html="how3"></li>
+        <li data-i18n-html="how4"></li>
+      </ol>
+    </section>
+  </div>
+  <footer class="sig">
+    <svg viewBox="0 0 16 22" width="12" height="17" aria-hidden="true"><path d="M8 1 C8 1 2 9 2 14 a6 6 0 0 0 12 0 C14 9 8 1 8 1 Z" fill="var(--accent)"/></svg>
+    <span data-i18n="poweredBy">Powered by</span> <b>Pedi</b>
+  </footer>
+</div>
+
+<div class="dock" id="dock" hidden></div>
+
+<div class="sheet-bg" id="sheet-bg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <h3 id="sheet-title"></h3>
+    <p id="sheet-text"></p>
+    <div class="swatches" id="sheet-swatches"></div>
+    <div class="row" id="sheet-actions"></div>
+  </div>
+</div>
+
+<script id="i18n-src">
+// Translations. Keys missing in a language fall back to English. {name} placeholders are filled by t().
+const LANGS = [['en', 'English'], ['tr', 'Türkçe'], ['ru', 'Русский'], ['zh', '中文']];
+const I18N = {
+en: {
+  'btn.restart': 'Start over',
+  'sh.restartTitle': 'Start the level over?',
+  'sh.restartText': 'This goes back to the board from your screenshot. {n} hidden layers were uncovered since then. How should they look?',
+  'sh.restartHide': 'Hide them again (as the game shows them)',
+  'sh.restartKeep': 'Keep the colours already uncovered',
+  'why.restart': 'You started over',
+  'plan.deadProved': "Proved: this position can't be won without a booster. I tried every possible pour for all {n} possible fillings of the ? layers ({pos} positions). None can be finished, even knowing every colour. The furthest any line of play gets is {b} of {c} colours sorted.",
+  'plan.deadProvedKnown': "Proved: this board can't be finished without a booster. I tried every possible pour ({pos} positions). The furthest any line of play gets is {b} of {c} colours sorted.",
+  'plan.unsure': "I couldn't find winning moves, but the search was too big to prove there are none. Treat this as unsolved, not as impossible.",
+  'st.proof': 'Double-checking by trying every possible pour… {done}/{total}',
+  'st.unsure': 'No winning moves found, but not proved impossible. See the Moves panel.',
+  'plan.deadExact': "This position can't be won without a booster. I checked all {n} possible fillings of the ? layers: none of them can be finished, even knowing every colour.",
+  'plan.extraGuaranteed': " <b>With one Empty Tube it's a guaranteed win</b>, whatever the hidden colours are.",
+  'plan.extraRate': ' <b>With one Empty Tube the best moves win in {p}% of the fillings.</b>',
+  'plan.extraNone': ' Even one extra empty tube is not enough.',
+  'btn.addedTube': 'I added an Empty Tube in the game',
+  'st.dead': "Can't be won from here without a booster. See the Moves panel.",
+  'tip.equal': 'All of these colours are equally likely here.',
+  'tip.guessW': 'Share of the fillings that can still be won.',
+  'sec': '{s} s',
+  'st.guaranteed': 'Checked every possible filling of the ? layers ({n}). These moves win in all of them.',
+  'st.exactSome': 'Checked every possible filling of the ? layers ({n}). The best moves win in {w} of them; no moves win in all.',
+  'st.sampled': 'Looked ahead over {n} possible fillings of the ? layers; these moves win in {w} of them.',
+  'st.deep': 'Looking ahead through the possible reveals… best so far wins {done} of {total}',
+  'pill.guaranteed': 'guaranteed win',
+  'inapp': 'If choosing a picture does nothing, open this page in Chrome, Safari or Firefox instead of inside the chat app.',
+  'poweredBy': 'Powered by',
+  'h1a': 'Water Sort', 'h1b': 'Solver', 'lang': 'Language',
+  'upload': 'Upload screenshot', 'uploadAnother': 'Upload another', 'hint': 'or paste / drop an image', 'readClaude': 'Read with Claude',
+  'board': 'Board', 'moves': 'Moves',
+  'editTubes': 'Edit tubes & colours', 'doneEditing': 'Done editing', 'addTube': '+ Empty tube',
+  'showShot': 'Show screenshot', 'hideShot': 'Hide screenshot', 'shotAlt': 'Your uploaded screenshot',
+  'layersPerTube': 'Layers per tube', 'newColourLabel': 'New colour', 'namePh': 'name', 'addColour': 'Add colour',
+  'editHint': 'Tap empty space in a tube to add a layer, or to delete that tube.', 'colourN': 'colour {n}',
+  'how1': 'Upload a screenshot, or tap the tubes to build the board by hand.',
+  'how2': 'Do the highlighted pour in the game, then tap <b>Done</b>.',
+  'how3': 'Hover or tap a <b>?</b> to see what it probably is. If the game shows a different colour, tap the layer and pick the real one.',
+  'how4': 'The solver re-plans with what it now knows.',
+  'st.working': 'Working out the safest moves…',
+  'st.testing': 'Testing possible fillings of the ? layers… {done}/{total}',
+  'st.checking': 'Checking candidate moves… {done}/{total}',
+  'st.problem': 'The reading has a problem. See the Moves panel.',
+  'st.nosol': 'No solution found.',
+  'st.why': '<b>{why}</b>, so the moves were updated. ',
+  'st.tested': 'Tested {n} possible fillings of the ? layers. The same board always gets the same moves.',
+  'st.full': 'Full solution ready.',
+  'st.failed': 'The solver failed: {e}',
+  'why.uncovered': 'Tube {t} uncovered {c}', 'why.changed': 'You changed the board',
+  'chip.tubes': '{n} tubes', 'chip.colours': '{n} colours', 'chip.unseen': ' ({n} unseen)', 'chip.per': '{n} per tube', 'chip.hidden': '{n} hidden',
+  'legend.behind': 'Behind the ? layers:', 'legend.unseen': 'colours not seen yet: {n} (×{m})',
+  'legend.hint': '· hover or tap a <b>?</b> to see its guesses, tap any layer to change its colour', 'legend.tap': 'Tap any layer to change its colour.',
+  'tag.from': 'FROM', 'tag.to': 'TO', 'aria.hidden': 'Hidden layer', 'aria.likely': ', likely {c}',
+  'plan.empty': 'Upload a screenshot, or tap a tube to add layers by hand. Then the moves appear here.',
+  'plan.none': 'No plan yet.',
+  'plan.notAdd': "The board doesn't add up yet, so it can't be solved:", 'plan.notAddFix': 'Tap a wrong layer to change it.',
+  'plan.solved': '<b>Solved.</b> Every tube is sorted.',
+  'plan.nosolHidden': 'No solution found for any of the {n} fillings tested.', 'plan.nosolBoard': 'No solution found for this board.',
+  'plan.extra': ' <b>With one more empty tube it becomes solvable.</b> Use the Empty Tube booster in the game, then tap <b>+ Empty tube</b> here.',
+  'plan.check': ' Check the reading: tap any wrong layer to change it.',
+  'now.count': 'Move {i} of {n}', 'now.untilHidden': 'until the next hidden layer',
+  'now.reveal': "This uncovers a hidden layer in tube {t}. You'll be asked what colour appears.",
+  'btn.done': 'Done', 'btn.doneNext': 'Done, next', 'btn.undo': 'Undo', 'list.label': 'Moves in this step', 'list.done': '{d} of {n} done',
+  'rv.reveals': 'uncovers a hidden layer in tube {t}', 'rv.revealsGuess': 'uncovers tube {t} (guess: {c})',
+  'full.summary': 'Full route if the guesses are right ({n} moves)',
+  'boards.summary': 'Board after every move ({n} moves)', 'boards.from': 'pour from', 'boards.into': 'pour into', 'boards.result': '→ result',
+  'boards.dotted': 'dotted outline = guessed colour of a ? layer, same colour as the solid ones',
+  'boards.uncovers': 'uncovers a layer in tube {t}', 'boards.guess': ' (guess: {c}{x})', 'boards.notOnScreen': ', not on screen yet',
+  'sh.notSeen': 'A colour not seen yet', 'sh.likely': '{p}% likely', 'sh.left': '{n} left',
+  'sh.newWhich': 'Which new colour is it?', 'sh.newText': 'This colour was not on screen before. Pick the closest match.',
+  'sh.uncTitle': 'Tube {t} uncovered a layer', 'sh.uncText': 'Which colour is it in the game?',
+  'sh.uploadInstead': 'Upload a new screenshot instead', 'sh.undoMove': 'Undo the move', 'sh.hidden': 'Hidden', 'sh.remove': 'Remove layer', 'sh.cancel': 'Cancel',
+  'sh.hidTitle': 'Hidden layer in tube {t}', 'sh.hidText': 'Most likely colours first. If the game shows its real colour, pick it and the moves are re-planned.',
+  'sh.showAll': 'Show all colours', 'sh.layerTitle': 'Tube {t}, layer {k} from the top', 'sh.layerText': 'Pick the colour this layer really is.',
+  'sh.addTitle': 'Add a layer on top of tube {t}', 'sh.deleteTube': 'Delete this tube', 'sh.new': 'new',
+  'tip.head': 'Tube {t} · hidden layer', 'tip.more': '+{n} more', 'tip.guess': 'Chance from the colours still missing. Nothing on screen tells the hidden layers apart.', 'tip.possible': 'Possible colours.', 'tip.click': 'Click to set it.', 'tip.notSeen': 'a colour not seen yet',
+  'rd.same': 'Same screenshot as before, so the same reading is used.', 'rd.sameClaude': ' If it looks wrong, try <b>Read with Claude</b>.',
+  'rd.reading': 'Reading the tubes on this device…', 'rd.orClaude': ' or tap <b>Read with Claude</b>',
+  'rd.noTubes': "Couldn't find the tubes in this image ({r}). Build the board by tapping the tubes{c}.",
+  'rd.problems': "Read {n} tubes on this device, but some counts don't add up:", 'rd.fixIt': 'Tap a wrong layer to fix it{c}.',
+  'rd.ok': 'Read on this device in {ms} ms, no AI used. Check the board matches your screenshot; tap any layer to fix it.',
+  'cl.none': "Reading screenshots with Claude needs claude.ai, which isn't available in this view. You can change layers by tapping them.",
+  'cl.noImages': "Image reading isn't enabled for this page.", 'cl.reading': 'Claude is reading the tubes…', 'cl.again': "The first reading doesn't add up. Asking Claude to look again…",
+  'cl.check': 'Claude is double-checking…', 'cl.notGranted': 'Claude access was not allowed for this page. Allow it and try again.',
+  'cl.rate': 'Too many requests right now. Wait a minute, then try again.', 'cl.fail': "Couldn't read the screenshot: {e}",
+  'cl.problems': "Read {n} tubes, but some counts don't add up:", 'cl.compare': 'Compare with your screenshot and tap any wrong layer to change it.',
+  'f.notImage': "That file ({f}) isn't an image. Upload a screenshot: PNG, JPG, WebP, HEIC and most other image formats work.",
+  'f.opening': 'Opening the image…',
+  'f.heic': "This looks like an iPhone HEIC photo and it couldn't be converted here ({w}). Take a normal screenshot (PNG) or share it as JPG, then upload that.",
+  'f.cantOpen': "Couldn't open that file as an image{x}. Upload a PNG or JPG screenshot instead.", 'f.tiff': " (this browser can't open TIFF)", 'f.details': 'Details: {w}',
+  'restore': 'Your last board is saved in this browser.', 'restoreBtn': 'Restore it',
+  'prob.tooMany': '{c} appears {n} times (max {k})', 'prob.count': '{h} hidden layers but {m} missing colour layers',
+  'prob.over': 'tube {t} has {n} layers (max {k})', 'prob.top': 'tube {t}: top layer is hidden',
+},
+tr: {
+  'btn.restart': 'Baştan başla',
+  'sh.restartTitle': 'Bölüme baştan başlansın mı?',
+  'sh.restartText': 'Ekran görüntünüzdeki tahtaya geri döner. O zamandan beri {n} gizli katman açıldı. Nasıl görünsünler?',
+  'sh.restartHide': 'Tekrar gizle (oyunun gösterdiği gibi)',
+  'sh.restartKeep': 'Açılan renkleri koru',
+  'why.restart': 'Baştan başladınız',
+  'plan.deadProved': 'Kanıtlandı: bu durum güçlendirici olmadan kazanılamaz. ? katmanlarının {n} olası dolgusunun hepsi için mümkün olan her dökme hamlesini denedim ({pos} konum). Her rengi bilsek bile hiçbiri bitirilemiyor. Herhangi bir oyun sırasının ulaşabildiği en ileri nokta: {c} renkten {b} tanesi sıralanmış.',
+  'plan.deadProvedKnown': 'Kanıtlandı: bu tahta güçlendirici olmadan bitirilemez. Mümkün olan her dökme hamlesini denedim ({pos} konum). Ulaşılabilen en ileri nokta: {c} renkten {b} tanesi sıralanmış.',
+  'plan.unsure': 'Kazandıran hamle bulamadım, ancak arama olmadığını kanıtlamak için fazla büyüktü. Bunu imkânsız değil, çözülmemiş sayın.',
+  'st.proof': 'Mümkün olan her dökme hamlesi denenerek tekrar kontrol ediliyor… {done}/{total}',
+  'st.unsure': 'Kazandıran hamle bulunamadı, ancak imkânsız olduğu kanıtlanmadı. Hamleler paneline bakın.',
+  'plan.deadExact': 'Bu durum güçlendirici olmadan kazanılamaz. ? katmanlarının {n} olası dolgusunun hepsini kontrol ettim: her rengi bilsek bile hiçbiri bitirilemiyor.',
+  'plan.extraGuaranteed': ' <b>Bir Boş Tüp ile gizli renkler ne olursa olsun kesin kazanılır.</b>',
+  'plan.extraRate': ' <b>Bir Boş Tüp ile en iyi hamleler dolguların %{p} kadarında kazanır.</b>',
+  'plan.extraNone': ' Bir boş tüp daha bile yetmiyor.',
+  'btn.addedTube': 'Oyunda Boş Tüp ekledim',
+  'st.dead': 'Buradan güçlendirici olmadan kazanılamaz. Hamleler paneline bakın.',
+  'tip.equal': 'Bu renklerin hepsi burada eşit olasılıkta.',
+  'tip.guessW': 'Hâlâ kazanılabilen dolgular içindeki payı.',
+  'sec': '{s} sn',
+  'st.guaranteed': '? katmanlarının tüm olası dolguları kontrol edildi ({n}). Bu hamleler hepsinde kazanır.',
+  'st.exactSome': '? katmanlarının tüm olası dolguları kontrol edildi ({n}). En iyi hamleler {w} tanesinde kazanır; hepsinde kazanan hamle yok.',
+  'st.sampled': '? katmanlarının {n} olası dolgusu üzerinden ileriye bakıldı; bu hamleler {w} tanesinde kazanır.',
+  'st.deep': 'Olası açılımlar üzerinden ileriye bakılıyor… şimdiye kadarki en iyi {total} dolgunun {done} tanesinde kazanıyor',
+  'pill.guaranteed': 'kesin kazanç',
+  'inapp': "Görsel seçmek bir şey yapmıyorsa bu sayfayı sohbet uygulamasının içinde değil, Chrome, Safari veya Firefox'ta açın.",
+  'poweredBy': 'Hazırlayan:',
+  'h1a': 'Water Sort', 'h1b': 'Çözücü', 'lang': 'Dil',
+  'upload': 'Ekran görüntüsü yükle', 'uploadAnother': 'Başka yükle', 'hint': 'veya görsel yapıştır / sürükle', 'readClaude': 'Claude ile oku',
+  'board': 'Oyun alanı', 'moves': 'Hamleler',
+  'editTubes': 'Tüpleri ve renkleri düzenle', 'doneEditing': 'Düzenlemeyi bitir', 'addTube': '+ Boş tüp',
+  'showShot': 'Ekran görüntüsünü göster', 'hideShot': 'Ekran görüntüsünü gizle', 'shotAlt': 'Yüklediğiniz ekran görüntüsü',
+  'layersPerTube': 'Tüp başına katman', 'newColourLabel': 'Yeni renk', 'namePh': 'ad', 'addColour': 'Renk ekle',
+  'editHint': 'Katman eklemek veya tüpü silmek için tüpteki boş alana dokunun.', 'colourN': 'renk {n}',
+  'how1': 'Bir ekran görüntüsü yükleyin veya tahtayı elle kurmak için tüplere dokunun.',
+  'how2': 'Vurgulanan dökme hamlesini oyunda yapın, sonra <b>Tamam</b>’a dokunun.',
+  'how3': 'Ne olabileceğini görmek için bir <b>?</b> üzerine gelin veya dokunun. Oyun farklı bir renk gösterirse katmana dokunup doğru rengi seçin.',
+  'how4': 'Çözücü yeni bilgilerle yeniden plan yapar.',
+  'st.working': 'En güvenli hamleler hesaplanıyor…',
+  'st.testing': '? katmanlarının olası dolguları deneniyor… {done}/{total}',
+  'st.checking': 'Aday hamleler kontrol ediliyor… {done}/{total}',
+  'st.problem': 'Okumada bir sorun var. Hamleler paneline bakın.',
+  'st.nosol': 'Çözüm bulunamadı.',
+  'st.why': '<b>{why}</b>, bu yüzden hamleler güncellendi. ',
+  'st.tested': '? katmanlarının {n} olası dolgusu denendi. Aynı tahta her zaman aynı hamleleri alır.',
+  'st.full': 'Tam çözüm hazır.',
+  'st.failed': 'Çözücü hata verdi: {e}',
+  'why.uncovered': 'Tüp {t} içinden {c} çıktı', 'why.changed': 'Tahtayı değiştirdiniz',
+  'chip.tubes': '{n} tüp', 'chip.colours': '{n} renk', 'chip.unseen': ' ({n} görünmeyen)', 'chip.per': 'tüp başına {n}', 'chip.hidden': '{n} gizli',
+  'legend.behind': '? katmanlarının altında:', 'legend.unseen': 'henüz görülmemiş renkler: {n} (×{m})',
+  'legend.hint': '· tahminleri görmek için bir <b>?</b> üzerine gelin veya dokunun; rengini değiştirmek için herhangi bir katmana dokunun', 'legend.tap': 'Rengini değiştirmek için herhangi bir katmana dokunun.',
+  'tag.from': 'BURADAN', 'tag.to': 'BURAYA', 'aria.hidden': 'Gizli katman', 'aria.likely': ', muhtemelen {c}',
+  'plan.empty': 'Bir ekran görüntüsü yükleyin veya elle katman eklemek için bir tüpe dokunun. Hamleler burada görünür.',
+  'plan.none': 'Henüz plan yok.',
+  'plan.notAdd': 'Renk sayıları henüz tutmuyor, bu yüzden çözülemiyor:', 'plan.notAddFix': 'Yanlış bir katmana dokunup değiştirin.',
+  'plan.solved': '<b>Çözüldü.</b> Bütün tüpler sıralandı.',
+  'plan.nosolHidden': 'Denenen {n} dolgunun hiçbirinde çözüm bulunamadı.', 'plan.nosolBoard': 'Bu tahta için çözüm bulunamadı.',
+  'plan.extra': ' <b>Bir boş tüp daha olursa çözülebilir.</b> Oyunda Boş Tüp güçlendiricisini kullanın, sonra burada <b>+ Boş tüp</b>’e dokunun.',
+  'plan.check': ' Okumayı kontrol edin: yanlış bir katmana dokunup değiştirin.',
+  'now.count': 'Hamle {i} / {n}', 'now.untilHidden': 'sonraki gizli katmana kadar',
+  'now.reveal': 'Bu hamle tüp {t} içindeki gizli bir katmanı açar. Hangi rengin çıktığı sorulacak.',
+  'btn.done': 'Tamam', 'btn.doneNext': 'Tamam, sonraki', 'btn.undo': 'Geri al', 'list.label': 'Bu adımdaki hamleler', 'list.done': '{d} / {n} tamamlandı',
+  'rv.reveals': 'tüp {t} içindeki gizli katmanı açar', 'rv.revealsGuess': 'tüp {t} açılır (tahmin: {c})',
+  'full.summary': 'Tahminler doğruysa tüm yol ({n} hamle)',
+  'boards.summary': 'Her hamleden sonra tahta ({n} hamle)', 'boards.from': 'buradan dök', 'boards.into': 'buraya dök', 'boards.result': '→ sonuç',
+  'boards.dotted': 'noktalı çerçeve = bir ? katmanının tahmin edilen rengi, düz olanlarla aynı renk',
+  'boards.uncovers': 'tüp {t} içinde bir katman açılır', 'boards.guess': ' (tahmin: {c}{x})', 'boards.notOnScreen': ', henüz ekranda yok',
+  'sh.notSeen': 'Henüz görülmemiş bir renk', 'sh.likely': '%{p} olasılık', 'sh.left': '{n} kaldı',
+  'sh.newWhich': 'Hangi yeni renk?', 'sh.newText': 'Bu renk daha önce ekranda yoktu. En yakın olanı seçin.',
+  'sh.uncTitle': 'Tüp {t} içinde bir katman açıldı', 'sh.uncText': 'Oyunda hangi renk?',
+  'sh.uploadInstead': 'Bunun yerine yeni ekran görüntüsü yükle', 'sh.undoMove': 'Hamleyi geri al', 'sh.hidden': 'Gizli', 'sh.remove': 'Katmanı kaldır', 'sh.cancel': 'İptal',
+  'sh.hidTitle': 'Tüp {t} içindeki gizli katman', 'sh.hidText': 'En olası renkler önce. Oyun gerçek rengini gösterirse onu seçin, hamleler yeniden planlanır.',
+  'sh.showAll': 'Tüm renkleri göster', 'sh.layerTitle': 'Tüp {t}, yukarıdan {k}. katman', 'sh.layerText': 'Bu katmanın gerçek rengini seçin.',
+  'sh.addTitle': 'Tüp {t} üstüne katman ekle', 'sh.deleteTube': 'Bu tüpü sil', 'sh.new': 'yeni',
+  'tip.head': 'Tüp {t} · gizli katman', 'tip.more': '+{n} daha', 'tip.guess': 'Hâlâ eksik olan renklere göre olasılık. Ekranda gizli katmanları ayırt ettiren bir şey yok.', 'tip.possible': 'Olası renkler.', 'tip.click': 'Ayarlamak için tıklayın.', 'tip.notSeen': 'henüz görülmemiş bir renk',
+  'rd.same': 'Öncekiyle aynı ekran görüntüsü, aynı okuma kullanılıyor.', 'rd.sameClaude': ' Yanlış görünüyorsa <b>Claude ile oku</b>’yu deneyin.',
+  'rd.reading': 'Tüpler bu cihazda okunuyor…', 'rd.orClaude': ' veya <b>Claude ile oku</b>’ya dokunun',
+  'rd.noTubes': 'Bu görselde tüpler bulunamadı ({r}). Tüplere dokunarak tahtayı kurun{c}.',
+  'rd.problems': 'Bu cihazda {n} tüp okundu, ancak bazı sayılar tutmuyor:', 'rd.fixIt': 'Düzeltmek için yanlış bir katmana dokunun{c}.',
+  'rd.ok': 'Bu cihazda {ms} ms içinde okundu, yapay zekâ kullanılmadı. Tahtanın ekran görüntünüzle eşleştiğini kontrol edin; düzeltmek için bir katmana dokunun.',
+  'cl.none': 'Claude ile okumak için claude.ai gerekir, bu görünümde kullanılamıyor. Katmanlara dokunarak değiştirebilirsiniz.',
+  'cl.noImages': 'Bu sayfada görsel okuma etkin değil.', 'cl.reading': 'Claude tüpleri okuyor…', 'cl.again': 'İlk okuma tutmuyor. Claude’dan tekrar bakması isteniyor…',
+  'cl.check': 'Claude tekrar kontrol ediyor…', 'cl.notGranted': 'Bu sayfanın Claude kullanmasına izin verilmedi. İzin verip tekrar deneyin.',
+  'cl.rate': 'Şu anda çok fazla istek var. Bir dakika bekleyip tekrar deneyin.', 'cl.fail': 'Ekran görüntüsü okunamadı: {e}',
+  'cl.problems': '{n} tüp okundu, ancak bazı sayılar tutmuyor:', 'cl.compare': 'Ekran görüntünüzle karşılaştırın ve yanlış katmana dokunup değiştirin.',
+  'f.notImage': 'Bu dosya ({f}) bir görsel değil. Bir ekran görüntüsü yükleyin: PNG, JPG, WebP, HEIC ve çoğu görsel biçimi çalışır.',
+  'f.opening': 'Görsel açılıyor…',
+  'f.heic': 'Bu bir iPhone HEIC fotoğrafı gibi görünüyor ve burada dönüştürülemedi ({w}). Normal bir ekran görüntüsü (PNG) alın veya JPG olarak paylaşın, sonra onu yükleyin.',
+  'f.cantOpen': 'Bu dosya görsel olarak açılamadı{x}. Bunun yerine PNG veya JPG ekran görüntüsü yükleyin.', 'f.tiff': ' (bu tarayıcı TIFF açamıyor)', 'f.details': 'Ayrıntılar: {w}',
+  'restore': 'Son tahtanız bu tarayıcıda kayıtlı.', 'restoreBtn': 'Geri yükle',
+  'prob.tooMany': '{c} {n} kez var (en fazla {k})', 'prob.count': '{h} gizli katman var ama {m} eksik renk katmanı var',
+  'prob.over': 'tüp {t} içinde {n} katman var (en fazla {k})', 'prob.top': 'tüp {t}: en üst katman gizli',
+},
+ru: {
+  'btn.restart': 'Начать заново',
+  'sh.restartTitle': 'Начать уровень заново?',
+  'sh.restartText': 'Поле вернётся к виду с вашего скриншота. С тех пор открыто скрытых слоёв: {n}. Как их показать?',
+  'sh.restartHide': 'Снова скрыть (как в игре)',
+  'sh.restartKeep': 'Оставить уже открытые цвета',
+  'why.restart': 'Вы начали заново',
+  'plan.deadProved': 'Доказано: эту позицию нельзя выиграть без бонуса. Я перебрал все возможные переливания для всех {n} вариантов слоёв «?» (позиций: {pos}). Ни один нельзя довести до конца, даже зная все цвета. Максимум, чего можно добиться: собрано {b} цветов из {c}.',
+  'plan.deadProvedKnown': 'Доказано: это поле нельзя решить без бонуса. Я перебрал все возможные переливания (позиций: {pos}). Максимум, чего можно добиться: собрано {b} цветов из {c}.',
+  'plan.unsure': 'Я не нашёл выигрышных ходов, но перебор слишком велик, чтобы доказать, что их нет. Считайте это нерешённым, а не невозможным.',
+  'st.proof': 'Перепроверяю полным перебором всех переливаний… {done}/{total}',
+  'st.unsure': 'Выигрышные ходы не найдены, но невозможность не доказана. Смотрите панель «Ходы».',
+  'plan.deadExact': 'Эту позицию нельзя выиграть без бонуса. Я проверил все {n} возможных вариантов слоёв «?»: ни один нельзя довести до конца, даже зная все цвета.',
+  'plan.extraGuaranteed': ' <b>С одной пустой пробиркой победа гарантирована</b>, какими бы ни были скрытые цвета.',
+  'plan.extraRate': ' <b>С одной пустой пробиркой лучшие ходы выигрывают в {p}% вариантов.</b>',
+  'plan.extraNone': ' Даже одной дополнительной пустой пробирки недостаточно.',
+  'btn.addedTube': 'Я добавил пустую пробирку в игре',
+  'st.dead': 'Отсюда нельзя выиграть без бонуса. Смотрите панель «Ходы».',
+  'tip.equal': 'Все эти цвета здесь одинаково вероятны.',
+  'tip.guessW': 'Доля среди вариантов, которые ещё можно выиграть.',
+  'sec': '{s} с',
+  'st.guaranteed': 'Проверены все возможные варианты слоёв «?» ({n}). Эти ходы выигрывают во всех.',
+  'st.exactSome': 'Проверены все возможные варианты слоёв «?» ({n}). Лучшие ходы выигрывают в {w} из них; ходов, выигрывающих во всех, нет.',
+  'st.sampled': 'Просчитано вперёд {n} вариантов слоёв «?»; эти ходы выигрывают в {w} из них.',
+  'st.deep': 'Просчитываю возможные открытия слоёв… лучший вариант пока выигрывает в {done} из {total}',
+  'pill.guaranteed': 'гарантированная победа',
+  'inapp': 'Если выбор картинки ничего не делает, откройте страницу в Chrome, Safari или Firefox, а не внутри мессенджера.',
+  'poweredBy': 'Создано —',
+  'h1a': 'Water Sort', 'h1b': 'Решатель', 'lang': 'Язык',
+  'upload': 'Загрузить скриншот', 'uploadAnother': 'Загрузить другой', 'hint': 'или вставьте / перетащите изображение', 'readClaude': 'Прочитать с Claude',
+  'board': 'Поле', 'moves': 'Ходы',
+  'editTubes': 'Изменить пробирки и цвета', 'doneEditing': 'Готово', 'addTube': '+ Пустая пробирка',
+  'showShot': 'Показать скриншот', 'hideShot': 'Скрыть скриншот', 'shotAlt': 'Загруженный скриншот',
+  'layersPerTube': 'Слоёв в пробирке', 'newColourLabel': 'Новый цвет', 'namePh': 'название', 'addColour': 'Добавить цвет',
+  'editHint': 'Нажмите на пустое место в пробирке, чтобы добавить слой или удалить пробирку.', 'colourN': 'цвет {n}',
+  'how1': 'Загрузите скриншот или соберите поле вручную, нажимая на пробирки.',
+  'how2': 'Сделайте выделенный ход в игре, затем нажмите <b>Готово</b>.',
+  'how3': 'Наведите на <b>?</b> или нажмите, чтобы увидеть вероятный цвет. Если в игре открылся другой цвет, нажмите на слой и выберите настоящий.',
+  'how4': 'Решатель пересчитывает план с учётом новых данных.',
+  'st.working': 'Подбираю самые надёжные ходы…',
+  'st.testing': 'Проверяю возможные варианты слоёв «?»… {done}/{total}',
+  'st.checking': 'Проверяю варианты ходов… {done}/{total}',
+  'st.problem': 'В распознавании есть ошибка. Смотрите панель «Ходы».',
+  'st.nosol': 'Решение не найдено.',
+  'st.why': '<b>{why}</b>, поэтому ходы обновлены. ',
+  'st.tested': 'Проверено вариантов скрытых слоёв: {n}. Одно и то же поле всегда даёт одни и те же ходы.',
+  'st.full': 'Полное решение готово.',
+  'st.failed': 'Ошибка решателя: {e}',
+  'why.uncovered': 'В пробирке {t} открылся цвет: {c}', 'why.changed': 'Вы изменили поле',
+  'chip.tubes': 'Пробирки: {n}', 'chip.colours': 'Цвета: {n}', 'chip.unseen': ' (не видно: {n})', 'chip.per': 'Слоёв в пробирке: {n}', 'chip.hidden': 'Скрыто: {n}',
+  'legend.behind': 'Под слоями «?»:', 'legend.unseen': 'ещё не видно цветов: {n} (×{m})',
+  'legend.hint': '· наведите или нажмите на <b>?</b>, чтобы увидеть догадки; нажмите на любой слой, чтобы изменить цвет', 'legend.tap': 'Нажмите на любой слой, чтобы изменить его цвет.',
+  'tag.from': 'ОТКУДА', 'tag.to': 'КУДА', 'aria.hidden': 'Скрытый слой', 'aria.likely': ', вероятно {c}',
+  'plan.empty': 'Загрузите скриншот или добавьте слои вручную, нажимая на пробирки. Здесь появятся ходы.',
+  'plan.none': 'Плана пока нет.',
+  'plan.notAdd': 'Количество цветов пока не сходится, поэтому поле нельзя решить:', 'plan.notAddFix': 'Нажмите на неверный слой, чтобы исправить.',
+  'plan.solved': '<b>Решено.</b> Все пробирки отсортированы.',
+  'plan.nosolHidden': 'Решение не найдено ни для одного из проверенных вариантов ({n}).', 'plan.nosolBoard': 'Для этого поля решение не найдено.',
+  'plan.extra': ' <b>С ещё одной пустой пробиркой решение есть.</b> Используйте в игре бонус «Пустая пробирка», затем нажмите здесь <b>+ Пустая пробирка</b>.',
+  'plan.check': ' Проверьте распознавание: нажмите на неверный слой, чтобы исправить.',
+  'now.count': 'Ход {i} из {n}', 'now.untilHidden': 'до следующего скрытого слоя',
+  'now.reveal': 'Этот ход открывает скрытый слой в пробирке {t}. Вас спросят, какой цвет появился.',
+  'btn.done': 'Готово', 'btn.doneNext': 'Готово, дальше', 'btn.undo': 'Отменить', 'list.label': 'Ходы этого шага', 'list.done': 'сделано {d} из {n}',
+  'rv.reveals': 'открывает скрытый слой в пробирке {t}', 'rv.revealsGuess': 'открывает пробирку {t} (догадка: {c})',
+  'full.summary': 'Весь маршрут, если догадки верны (ходов: {n})',
+  'boards.summary': 'Поле после каждого хода (ходов: {n})', 'boards.from': 'откуда', 'boards.into': 'куда', 'boards.result': '→ результат',
+  'boards.dotted': 'пунктирная рамка = предполагаемый цвет слоя «?», тот же цвет, что и у сплошных',
+  'boards.uncovers': 'открывает слой в пробирке {t}', 'boards.guess': ' (догадка: {c}{x})', 'boards.notOnScreen': ', пока не на экране',
+  'sh.notSeen': 'Цвет, которого ещё не было', 'sh.likely': 'вероятность {p}%', 'sh.left': 'осталось: {n}',
+  'sh.newWhich': 'Какой это новый цвет?', 'sh.newText': 'Этого цвета раньше не было на экране. Выберите ближайший.',
+  'sh.uncTitle': 'В пробирке {t} открылся слой', 'sh.uncText': 'Какой это цвет в игре?',
+  'sh.uploadInstead': 'Загрузить новый скриншот', 'sh.undoMove': 'Отменить ход', 'sh.hidden': 'Скрытый', 'sh.remove': 'Убрать слой', 'sh.cancel': 'Отмена',
+  'sh.hidTitle': 'Скрытый слой в пробирке {t}', 'sh.hidText': 'Сначала самые вероятные цвета. Если игра показала настоящий цвет, выберите его, и ходы пересчитаются.',
+  'sh.showAll': 'Показать все цвета', 'sh.layerTitle': 'Пробирка {t}, слой {k} сверху', 'sh.layerText': 'Выберите настоящий цвет этого слоя.',
+  'sh.addTitle': 'Добавить слой в пробирку {t}', 'sh.deleteTube': 'Удалить пробирку', 'sh.new': 'новый',
+  'tip.head': 'Пробирка {t} · скрытый слой', 'tip.more': 'ещё {n}', 'tip.guess': 'Вероятность по цветам, которых ещё не хватает. На экране нет ничего, что отличало бы скрытые слои.', 'tip.possible': 'Возможные цвета.', 'tip.click': 'Нажмите, чтобы выбрать.', 'tip.notSeen': 'цвет, которого ещё не было',
+  'rd.same': 'Этот скриншот уже был, используется то же распознавание.', 'rd.sameClaude': ' Если что-то не так, попробуйте <b>Прочитать с Claude</b>.',
+  'rd.reading': 'Распознаю пробирки на этом устройстве…', 'rd.orClaude': ' или нажмите <b>Прочитать с Claude</b>',
+  'rd.noTubes': 'Не удалось найти пробирки на изображении ({r}). Соберите поле вручную, нажимая на пробирки{c}.',
+  'rd.problems': 'Распознано пробирок: {n}, но количество цветов не сходится:', 'rd.fixIt': 'Нажмите на неверный слой, чтобы исправить{c}.',
+  'rd.ok': 'Распознано на этом устройстве за {ms} мс, без ИИ. Сверьте поле со скриншотом; нажмите на слой, чтобы исправить.',
+  'cl.none': 'Для чтения скриншотов через Claude нужен claude.ai, а здесь он недоступен. Слои можно менять вручную, нажимая на них.',
+  'cl.noImages': 'Чтение изображений для этой страницы не включено.', 'cl.reading': 'Claude читает пробирки…', 'cl.again': 'Первое чтение не сходится. Прошу Claude посмотреть ещё раз…',
+  'cl.check': 'Claude перепроверяет…', 'cl.notGranted': 'Доступ к Claude для этой страницы не разрешён. Разрешите и попробуйте снова.',
+  'cl.rate': 'Слишком много запросов. Подождите минуту и попробуйте снова.', 'cl.fail': 'Не удалось прочитать скриншот: {e}',
+  'cl.problems': 'Прочитано пробирок: {n}, но количество не сходится:', 'cl.compare': 'Сверьте со скриншотом и нажмите на неверный слой, чтобы исправить.',
+  'f.notImage': 'Этот файл ({f}) не изображение. Загрузите скриншот: подойдут PNG, JPG, WebP, HEIC и большинство других форматов.',
+  'f.opening': 'Открываю изображение…',
+  'f.heic': 'Похоже, это фото HEIC с iPhone, и здесь его не удалось преобразовать ({w}). Сделайте обычный скриншот (PNG) или отправьте фото как JPG и загрузите его.',
+  'f.cantOpen': 'Не удалось открыть файл как изображение{x}. Загрузите скриншот PNG или JPG.', 'f.tiff': ' (этот браузер не открывает TIFF)', 'f.details': 'Подробности: {w}',
+  'restore': 'Ваше последнее поле сохранено в этом браузере.', 'restoreBtn': 'Восстановить',
+  'prob.tooMany': '{c}: встречается {n} раз (максимум {k})', 'prob.count': 'скрытых слоёв: {h}, а недостающих слоёв цветов: {m}',
+  'prob.over': 'в пробирке {t} слоёв: {n} (максимум {k})', 'prob.top': 'пробирка {t}: верхний слой скрыт',
+},
+zh: {
+  'btn.restart': '重新开始',
+  'sh.restartTitle': '要重新开始这一关吗？',
+  'sh.restartText': '将回到截图中的盘面。之后已翻开 {n} 个隐藏层，要怎么显示它们？',
+  'sh.restartHide': '重新隐藏（和游戏中一样）',
+  'sh.restartKeep': '保留已翻开的颜色',
+  'why.restart': '你重新开始了',
+  'plan.deadProved': '已证明：这个局面不用道具无法获胜。我对 ? 层全部 {n} 种可能填法尝试了每一种可能的倒法（共 {pos} 个局面），即使知道所有颜色也没有一种能完成。任何走法最多只能排好 {c} 种颜色中的 {b} 种。',
+  'plan.deadProvedKnown': '已证明：这个盘面不用道具无法完成。我尝试了每一种可能的倒法（共 {pos} 个局面）。任何走法最多只能排好 {c} 种颜色中的 {b} 种。',
+  'plan.unsure': '我没有找到获胜的走法，但搜索范围太大，无法证明不存在。请把它当作“尚未解出”，而不是“不可能”。',
+  'st.proof': '正在通过尝试每一种倒法进行复核… {done}/{total}',
+  'st.unsure': '未找到获胜走法，但也未证明不可能。请查看“步骤”面板。',
+  'plan.deadExact': '这个局面不用道具就赢不了。我检查了 ? 层全部 {n} 种可能填法：即使知道所有颜色，也没有一种能完成。',
+  'plan.extraGuaranteed': ' <b>加一支空试管就必胜</b>，不管隐藏的是什么颜色。',
+  'plan.extraRate': ' <b>加一支空试管后，最佳步骤能在 {p}% 的填法中获胜。</b>',
+  'plan.extraNone': ' 即使多一支空试管也不够。',
+  'btn.addedTube': '我已在游戏中添加空试管',
+  'st.dead': '不用道具无法从这里获胜，请查看“步骤”面板。',
+  'tip.equal': '这些颜色在这里的可能性完全相同。',
+  'tip.guessW': '在仍可获胜的填法中所占的比例。',
+  'sec': '{s} 秒',
+  'st.guaranteed': '已检查 ? 层的所有可能填法（{n} 种）。这些步骤在所有情况下都能赢。',
+  'st.exactSome': '已检查 ? 层的所有可能填法（{n} 种）。最佳步骤能在其中 {w} 种情况下赢；没有能全赢的走法。',
+  'st.sampled': '已对 ? 层的 {n} 种可能填法向前推演；这些步骤能在其中 {w} 种情况下赢。',
+  'st.deep': '正在推演可能翻出的颜色… 目前最佳方案能赢 {total} 种中的 {done} 种',
+  'pill.guaranteed': '必胜',
+  'inapp': '如果选择图片没有反应，请在 Chrome、Safari 或 Firefox 中打开本页，而不是在聊天应用里打开。',
+  'poweredBy': '出品：',
+  'h1a': '倒水排序', 'h1b': '求解器', 'lang': '语言',
+  'upload': '上传截图', 'uploadAnother': '换一张', 'hint': '或粘贴 / 拖入图片', 'readClaude': '用 Claude 识别',
+  'board': '盘面', 'moves': '步骤',
+  'editTubes': '编辑试管和颜色', 'doneEditing': '完成编辑', 'addTube': '+ 空试管',
+  'showShot': '显示截图', 'hideShot': '隐藏截图', 'shotAlt': '你上传的截图',
+  'layersPerTube': '每管层数', 'newColourLabel': '新颜色', 'namePh': '名称', 'addColour': '添加颜色',
+  'editHint': '点击试管里的空白处可以添加一层，或删除这支试管。', 'colourN': '颜色 {n}',
+  'how1': '上传截图，或点击试管手动摆出盘面。',
+  'how2': '在游戏中完成高亮的这一步，然后点<b>完成</b>。',
+  'how3': '悬停或点击 <b>?</b> 查看它可能是什么颜色。如果游戏里显示的是别的颜色，点击该层并选择真实颜色。',
+  'how4': '求解器会根据新信息重新规划。',
+  'st.working': '正在计算最稳妥的步骤…',
+  'st.testing': '正在尝试 ? 层的各种可能… {done}/{total}',
+  'st.checking': '正在检查候选步骤… {done}/{total}',
+  'st.problem': '识别结果有问题，请查看“步骤”面板。',
+  'st.nosol': '没有找到解法。',
+  'st.why': '<b>{why}</b>，因此步骤已更新。',
+  'st.tested': '已尝试 ? 层的 {n} 种可能填法。同一个盘面总会得到同样的步骤。',
+  'st.full': '完整解法已就绪。',
+  'st.failed': '求解出错：{e}',
+  'why.uncovered': '{t} 号试管翻出了{c}', 'why.changed': '你修改了盘面',
+  'chip.tubes': '{n} 支试管', 'chip.colours': '{n} 种颜色', 'chip.unseen': '（{n} 种未出现）', 'chip.per': '每管 {n} 层', 'chip.hidden': '{n} 个隐藏层',
+  'legend.behind': '? 层下面还有：', 'legend.unseen': '尚未出现的颜色 {n} 种（×{m}）',
+  'legend.hint': '· 悬停或点击 <b>?</b> 查看猜测，点击任意一层可以修改颜色', 'legend.tap': '点击任意一层可以修改颜色。',
+  'tag.from': '倒出', 'tag.to': '倒入', 'aria.hidden': '隐藏层', 'aria.likely': '，可能是{c}',
+  'plan.empty': '上传截图，或点击试管手动添加颜色层，步骤会显示在这里。',
+  'plan.none': '暂无方案。',
+  'plan.notAdd': '盘面的颜色数量对不上，暂时无法求解：', 'plan.notAddFix': '点击错误的那一层进行修改。',
+  'plan.solved': '<b>已完成。</b>所有试管都已排好。',
+  'plan.nosolHidden': '在尝试的 {n} 种填法中都没有找到解法。', 'plan.nosolBoard': '这个盘面没有找到解法。',
+  'plan.extra': ' <b>再多一支空试管就能解。</b>请在游戏中使用“空试管”道具，然后在这里点<b>+ 空试管</b>。',
+  'plan.check': ' 请检查识别结果：点击错误的那一层进行修改。',
+  'now.count': '第 {i} 步，共 {n} 步', 'now.untilHidden': '直到下一个隐藏层',
+  'now.reveal': '这一步会翻开 {t} 号试管里的一个隐藏层，届时会问你翻出的是什么颜色。',
+  'btn.done': '完成', 'btn.doneNext': '完成，下一步', 'btn.undo': '撤销', 'list.label': '本阶段的步骤', 'list.done': '已完成 {d}/{n}',
+  'rv.reveals': '翻开 {t} 号试管的隐藏层', 'rv.revealsGuess': '翻开 {t} 号试管（猜测：{c}）',
+  'full.summary': '如果猜测正确的完整路线（{n} 步）',
+  'boards.summary': '每一步之后的盘面（{n} 步）', 'boards.from': '倒出', 'boards.into': '倒入', 'boards.result': '→ 结果',
+  'boards.dotted': '虚线框 = ? 层的猜测颜色，与实心颜色相同',
+  'boards.uncovers': '翻开 {t} 号试管的一层', 'boards.guess': '（猜测：{c}{x}）', 'boards.notOnScreen': '，尚未出现在屏幕上',
+  'sh.notSeen': '一种尚未出现的颜色', 'sh.likely': '可能性 {p}%', 'sh.left': '还剩 {n} 层',
+  'sh.newWhich': '是哪种新颜色？', 'sh.newText': '这种颜色之前没在屏幕上出现过，请选最接近的。',
+  'sh.uncTitle': '{t} 号试管翻开了一层', 'sh.uncText': '游戏里显示的是什么颜色？',
+  'sh.uploadInstead': '改为上传新截图', 'sh.undoMove': '撤销这一步', 'sh.hidden': '隐藏', 'sh.remove': '移除这一层', 'sh.cancel': '取消',
+  'sh.hidTitle': '{t} 号试管的隐藏层', 'sh.hidText': '最可能的颜色排在前面。如果游戏显示了真实颜色，选它，步骤会重新规划。',
+  'sh.showAll': '显示所有颜色', 'sh.layerTitle': '{t} 号试管，从上往下第 {k} 层', 'sh.layerText': '选择这一层的真实颜色。',
+  'sh.addTitle': '在 {t} 号试管顶部添加一层', 'sh.deleteTube': '删除这支试管', 'sh.new': '新',
+  'tip.head': '{t} 号试管 · 隐藏层', 'tip.more': '还有 {n} 种', 'tip.guess': '按仍缺少的颜色计算的概率。屏幕上没有任何信息能区分隐藏层。', 'tip.possible': '可能的颜色。', 'tip.click': '点击即可设置。', 'tip.notSeen': '一种尚未出现的颜色',
+  'rd.same': '和之前是同一张截图，沿用之前的识别结果。', 'rd.sameClaude': ' 如果看起来不对，试试<b>用 Claude 识别</b>。',
+  'rd.reading': '正在本机识别试管…', 'rd.orClaude': '，或点<b>用 Claude 识别</b>',
+  'rd.noTubes': '在这张图片里没找到试管（{r}）。请点击试管手动摆出盘面{c}。',
+  'rd.problems': '本机识别出 {n} 支试管，但有些颜色数量对不上：', 'rd.fixIt': '点击错误的那一层进行修改{c}。',
+  'rd.ok': '已在本机识别，用时 {ms} 毫秒，未使用 AI。请核对盘面与截图是否一致；点击任意一层可以修改。',
+  'cl.none': '用 Claude 识别截图需要在 claude.ai 上打开，当前页面无法使用。你可以点击各层手动修改。',
+  'cl.noImages': '本页未开启图片识别。', 'cl.reading': 'Claude 正在识别试管…', 'cl.again': '第一次识别对不上，正在请 Claude 再看一遍…',
+  'cl.check': 'Claude 正在复查…', 'cl.notGranted': '本页未获准使用 Claude，请允许后重试。',
+  'cl.rate': '请求太多，请等一分钟再试。', 'cl.fail': '无法识别截图：{e}',
+  'cl.problems': '识别出 {n} 支试管，但有些颜色数量对不上：', 'cl.compare': '请对照截图，点击错误的那一层进行修改。',
+  'f.notImage': '这个文件（{f}）不是图片。请上传截图：PNG、JPG、WebP、HEIC 等大多数图片格式都可以。',
+  'f.opening': '正在打开图片…',
+  'f.heic': '这看起来是 iPhone 的 HEIC 照片，这里无法转换（{w}）。请改用普通截图（PNG）或以 JPG 格式分享后再上传。',
+  'f.cantOpen': '无法把这个文件当作图片打开{x}。请改为上传 PNG 或 JPG 截图。', 'f.tiff': '（此浏览器无法打开 TIFF）', 'f.details': '详细信息：{w}',
+  'restore': '你上次的盘面已保存在此浏览器中。', 'restoreBtn': '恢复',
+  'prob.tooMany': '{c} 出现了 {n} 次（最多 {k} 次）', 'prob.count': '有 {h} 个隐藏层，但缺少的颜色层有 {m} 个',
+  'prob.over': '{t} 号试管有 {n} 层（最多 {k} 层）', 'prob.top': '{t} 号试管：最上面一层是隐藏的',
+},
+};
+// colour names (internal names stay English)
+const COLOUR_NAMES = {
+  tr: { 'red': 'kırmızı', 'dark green': 'koyu yeşil', 'light green': 'açık yeşil', 'pink': 'pembe', 'brown': 'kahverengi', 'orange': 'turuncu', 'magenta': 'eflatun', 'blue': 'mavi', 'light blue': 'açık mavi', 'maroon': 'bordo', 'purple': 'mor', 'yellow': 'sarı', 'grey': 'gri', 'white': 'beyaz', 'black': 'siyah', 'teal': 'camgöbeği', 'navy': 'lacivert', 'mint': 'nane yeşili', 'olive': 'zeytin yeşili', 'plum': 'mürdüm', 'new colour': 'yeni renk' },
+  ru: { 'red': 'красный', 'dark green': 'тёмно-зелёный', 'light green': 'светло-зелёный', 'pink': 'розовый', 'brown': 'коричневый', 'orange': 'оранжевый', 'magenta': 'пурпурный', 'blue': 'синий', 'light blue': 'голубой', 'maroon': 'бордовый', 'purple': 'фиолетовый', 'yellow': 'жёлтый', 'grey': 'серый', 'white': 'белый', 'black': 'чёрный', 'teal': 'бирюзовый', 'navy': 'тёмно-синий', 'mint': 'мятный', 'olive': 'оливковый', 'plum': 'сливовый', 'new colour': 'новый цвет' },
+  zh: { 'red': '红色', 'dark green': '深绿色', 'light green': '浅绿色', 'pink': '粉色', 'brown': '棕色', 'orange': '橙色', 'magenta': '品红色', 'blue': '蓝色', 'light blue': '浅蓝色', 'maroon': '酒红色', 'purple': '紫色', 'yellow': '黄色', 'grey': '灰色', 'white': '白色', 'black': '黑色', 'teal': '青色', 'navy': '藏青色', 'mint': '薄荷绿', 'olive': '橄榄色', 'plum': '梅红色', 'new colour': '新颜色' },
+};
+
+</script>
+<script id="reader-src">
+// Local screenshot reader: finds tubes, layers, hidden "?" layers and colours from pixels alone.
+// No network, no AI. Input: {width, height, data: RGBA}. Output: same JSON shape the Claude reader returns.
+function readTubesFromImage(src, opts = {}) {
+  // ---------- 1. working copy at a fixed width ----------
+  const target = opts.width || 540;
+  const s = Math.min(1, target / src.width);
+  const W = Math.max(1, Math.round(src.width * s)), H = Math.max(1, Math.round(src.height * s));
+  const R = new Float32Array(W * H), G = new Float32Array(W * H), B = new Float32Array(W * H), L = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.floor(y / s), y1 = Math.max(y0 + 1, Math.min(src.height, Math.floor((y + 1) / s)));
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.floor(x / s), x1 = Math.max(x0 + 1, Math.min(src.width, Math.floor((x + 1) / s)));
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
+        const i = (yy * src.width + xx) * 4; r += src.data[i]; g += src.data[i + 1]; b += src.data[i + 2]; n++;
+      }
+      const o = y * W + x; R[o] = r / n; G[o] = g / n; B[o] = b / n; L[o] = (R[o] + G[o] + B[o]) / 3;
+    }
+  }
+  const lum = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : L[y * W + x];
+  const rgb = (x, y) => { const o = y * W + x; return [R[o], G[o], B[o]]; };
+  const dist = (a, b) => Math.sqrt((a[0] - b[0]) ** 2 * 0.9 + (a[1] - b[1]) ** 2 * 1.2 + (a[2] - b[2]) ** 2 * 0.9);
+  const satOf = c => { const mx = Math.max(...c), mn = Math.min(...c); return mx ? (mx - mn) / mx : 0; };
+  const median3 = arr => {
+    if (!arr.length) return [0, 0, 0];
+    const m = k => { const v = arr.map(c => c[k]).sort((a, b) => a - b); return v[v.length >> 1]; };
+    return [m(0), m(1), m(2)];
+  };
+
+  // ---------- 2. rim candidates: short bright horizontal lines ----------
+  const off = Math.max(2, Math.round(W / 220));
+  const ridgeT = opts.ridgeT || 18;
+  const runs = [];
+  for (let y = off; y < H - off; y++) {
+    let start = -1, gap = 0;
+    for (let x = 0; x <= W; x++) {
+      const v = x < W ? lum(x, y) - Math.max(lum(x, y - off), lum(x, y + off)) : -1;
+      if (v > ridgeT) { if (start < 0) start = x; gap = 0; }
+      else if (start >= 0) {
+        if (++gap > 2 || x === W) { const end = x - gap; if (end - start >= W * 0.04) runs.push({ y, x0: start, x1: end }); start = -1; gap = 0; }
+      }
+    }
+  }
+  // merge runs on neighbouring rows into rims
+  const rims = [];
+  for (const r of runs) {
+    const m = rims.find(q => Math.abs(q.yEnd - r.y) <= 3 && Math.min(q.x1, r.x1) - Math.max(q.x0, r.x0) > 0.6 * Math.min(q.x1 - q.x0, r.x1 - r.x0));
+    if (m) { m.x0 = Math.min(m.x0, r.x0); m.x1 = Math.max(m.x1, r.x1); m.yEnd = r.y; }
+    else rims.push({ y: r.y, yEnd: r.y, x0: r.x0, x1: r.x1 });
+  }
+  // a tube has two long vertical sides below its rim
+  const edgeAt = (x, y) => {
+    let best = 0;
+    for (let dx = -3; dx <= 3; dx++) best = Math.max(best, Math.abs(lum(x + dx - 2, y) - lum(x + dx + 2, y)));
+    return best;
+  };
+  const sideRun = (x, yStart, maxLen) => {
+    let y = yStart, miss = 0, last = yStart;
+    for (; y < Math.min(H - 1, yStart + maxLen); y++) {
+      if (edgeAt(x, y) > 12) { last = y; miss = 0; } else if (++miss > 6) break;
+    }
+    return last - yStart;
+  };
+  const cands = [];
+  for (const r of rims) {
+    const w = r.x1 - r.x0;
+    if (w < W * 0.04 || w > W * 0.22) continue;
+    const y0 = r.yEnd + 2;
+    const left = sideRun(r.x0 + Math.round(w * 0.06), y0, w * 8), right = sideRun(r.x1 - Math.round(w * 0.06), y0, w * 8);
+    const side = Math.min(left, right);
+    if (side < w * 1.6) continue;
+    cands.push({ x0: r.x0, x1: r.x1, w, y: r.y, side });
+  }
+  if (!cands.length) return { ok: false, reason: 'No tubes found' };
+  // keep the biggest family of same-sized tubes
+  let best = [];
+  for (const c of cands) {
+    const fam = cands.filter(d => Math.abs(d.w - c.w) <= c.w * 0.2 && Math.abs(d.side - c.side) <= c.side * 0.35);
+    if (fam.length > best.length) best = fam;
+  }
+  // de-duplicate (rim drawn as several lines)
+  best.sort((a, b) => a.y - b.y || a.x0 - b.x0);
+  const tubes = [];
+  for (const c of best) if (!tubes.some(t => Math.abs(t.y - c.y) < c.w && Math.abs((t.x0 + t.x1) / 2 - (c.x0 + c.x1) / 2) < c.w * 0.5)) tubes.push(c);
+  const tw = tubes.map(t => t.w).sort((a, b) => a - b)[tubes.length >> 1];
+  const tubeH = tubes.map(t => t.side).sort((a, b) => a - b)[tubes.length >> 1] + tw * 0.45;
+
+  // ---------- 3. rows ----------
+  tubes.sort((a, b) => a.y - b.y);
+  const rows = [];
+  for (const t of tubes) {
+    const row = rows.find(r => Math.abs(r.y - t.y) < tw * 0.6);
+    if (row) row.t.push(t); else rows.push({ y: t.y, t: [t] });
+  }
+  rows.forEach(r => r.t.sort((a, b) => a.x0 - b.x0));
+  const ordered = rows.flatMap(r => r.t);
+
+  // ---------- 4. vertical colour profile of each tube ----------
+  ordered.forEach(t => {
+    const cx0 = Math.round(t.x0 + t.w * 0.36), cx1 = Math.round(t.x1 - t.w * 0.36);
+    const top = t.yEnd !== undefined ? t.yEnd : t.y;
+    t.yTop = t.y + 3; t.yBot = Math.min(H - 1, Math.round(t.y + tubeH - tw * 0.12));
+    t.prof = [];
+    for (let y = t.yTop; y <= t.yBot; y++) {
+      const px = []; for (let x = cx0; x <= cx1; x++) px.push(rgb(x, y));
+      t.prof.push({ y, c: median3(px), glyph: px.filter(c => (c[0] + c[1] + c[2]) / 3 > 135 && satOf(c) < 0.12).length / px.length });
+    }
+    // background seen beside the tube, row by row: left and right separately, a few samples per side
+    const side = dir => t.prof.map(p => {
+      const xs = [0.25, 0.35, 0.45].map(f => dir < 0 ? t.x0 - Math.round(t.w * f) : t.x1 + Math.round(t.w * f)).filter(x => x >= 0 && x < W);
+      return xs.length ? median3(xs.map(x => rgb(x, p.y))) : null;
+    });
+    // smooth over a few rows so one dark cable or spot cannot fake a difference
+    const smooth = arr => arr.map((c, i) => { if (!c) return null; const win = arr.slice(Math.max(0, i - 3), i + 4).filter(Boolean); return median3(win); });
+    t.bgL = smooth(side(-1)); t.bgR = smooth(side(1));
+    t.bg = t.prof.map((p, i) => median3([t.bgL[i], t.bgR[i]].filter(Boolean).concat([[0, 0, 0]]).slice(0, 2)));
+  });
+  // the empty colour inside a tube: take it from the top of tubes, where most tubes are empty or gap
+  // content starts at the first row (from the top) that clearly differs from the background beside it
+  // is this row of the tube liquid, or empty glass showing the background behind it?
+  const liquidRow = (t, i) => {
+    const p = t.prof[i];
+    const sides = [t.bgL[i], t.bgR[i]].filter(Boolean);
+    if (!sides.length) return true;
+    const d = Math.min(...sides.map(b => dist(p.c, b)));          // the closer side decides
+    const l = (p.c[0] + p.c[1] + p.c[2]) / 3;
+    const bl = Math.min(...sides.map(b => (b[0] + b[1] + b[2]) / 3));
+    const glassLike = (satOf(p.c) < 0.12 && Math.abs(l - bl) < 45) || (satOf(p.c) < 0.38 && l < 95 && d < 60);
+    return d > 45 && !glassLike;
+  };
+  ordered.forEach(t => {
+    t.cTop = -1;
+    for (let i = 0; i < t.prof.length; i++) {
+      if (!liquidRow(t, i)) continue;
+      // liquid must hold for most of the next rows and keep the same colour
+      let good = 0, n = 0;
+      for (let k = 1; k <= 8 && i + k < t.prof.length; k++) { n++; if (liquidRow(t, i + k) && dist(t.prof[i + k].c, t.prof[i].c) < 30) good++; }
+      if (n && good >= Math.min(6, n)) { t.cTop = t.prof[i].y; break; }
+    }
+  });
+  const filled0 = ordered.filter(t => t.cTop >= 0);
+  if (!filled0.length) return { ok: false, reason: 'Found tubes but no liquid' };
+  const sideMed = tubes.map(t => t.side).sort((a, b) => a - b)[tubes.length >> 1];
+  // content bottom: scan up from just below the tube, skipping background, glass and the outline
+  ordered.forEach(t => {
+    t.cBot = -1;
+    if (t.cTop < 0) return;
+    const start = Math.min(H - 1, Math.round(t.y + sideMed + tw * 0.6));
+    let glassStart = -1;   // first row above the background below the tube
+    for (let y = start; y > t.cTop; y--) {
+      const px = []; let bright = 0;
+      const cx0 = Math.round(t.x0 + t.w * 0.36), cx1 = Math.round(t.x1 - t.w * 0.36);
+      for (let x = cx0; x <= cx1; x++) { const c = rgb(x, y); px.push(c); if ((c[0] + c[1] + c[2]) / 3 > 150 && satOf(c) < 0.18) bright++; }
+      const c = median3(px);
+      const xs = [t.x0 - Math.round(t.w * 0.35), t.x1 + Math.round(t.w * 0.35)].filter(x => x >= 0 && x < W);
+      const bg = median3(xs.map(x => rgb(x, y)));
+      const bgLike = dist(c, bg) < 28;
+      const outline = bright / px.length > 0.3 && satOf(c) < 0.2;
+      const darkGlass = (c[0] + c[1] + c[2]) / 3 < (bg[0] + bg[1] + bg[2]) / 3 && satOf(c) < 0.3 && dist(c, bg) < 40;
+      if (!bgLike && glassStart < 0) glassStart = y;
+      // glass and outline are thin; a long dark stretch is a hidden layer, not glass
+      if (glassStart >= 0 && glassStart - y > tw * 0.22 && (outline || darkGlass)) { t.cBot = Math.round(glassStart - tw * 0.06); break; }
+      if (!(bgLike || outline || darkGlass)) {
+        // must be followed upward by more content (not a stray pixel row)
+        let ok = 0; for (let k = 1; k <= 4; k++) { const p = t.prof.find(q => q.y === y - k); if (p && dist(p.c, c) < 45) ok++; }
+        if (ok >= 3) { t.cBot = y; break; }
+      }
+    }
+  });
+
+  // ---------- 5. layer height and capacity ----------
+  const est = [];
+  const fromBottom = [];   // distances of colour boundaries above the bottom of the liquid
+  // (a) complete visible layers in the middle of a tube (bounded by two colour changes, no "?" glyph)
+  ordered.forEach(t => {
+    if (t.cTop < 0 || t.cBot < 0) return;
+    const rowsC = t.prof.filter(p => p.y >= t.cTop && p.y <= t.cBot);
+    const cuts = [];
+    let ref = rowsC[0] && rowsC[0].c;
+    for (let i = 1; i < rowsC.length; i++) {
+      if (rowsC[i].glyph > 0.05) { cuts.push({ y: rowsC[i].y, glyph: true }); break; }
+      if (dist(rowsC[i].c, ref) > 40) {
+        let stable = true; for (let k = 1; k < 4 && i + k < rowsC.length; k++) if (dist(rowsC[i + k].c, rowsC[i].c) > 30) stable = false;
+        if (stable) { cuts.push({ y: rowsC[i].y }); ref = rowsC[i].c; }
+      }
+    }
+    for (let i = 1; i < cuts.length; i++) if (!cuts[i].glyph && !cuts[i - 1].glyph) est.push({ v: cuts[i].y - cuts[i - 1].y, kind: 'mid' });
+    cuts.forEach(c => { if (!c.glyph) fromBottom.push(t.cBot - c.y); });
+    // last visible layer above a bottom with no glyph
+    if (cuts.length && !cuts.some(c => c.glyph)) est.push({ v: t.cBot - cuts[cuts.length - 1].y, kind: 'mid' });
+    // (c) the top layer, if there is empty space above it (so the rim does not hide part of it)
+    if (cuts.length && t.cTop - t.y > tw * 0.3) est.push({ v: cuts[0].y - t.cTop, kind: 'top' });
+    // (b) spacing between "?" glyphs (one glyph per hidden layer)
+    const gy = []; let inG = false;
+    t.prof.forEach(p => { if (p.y > t.cBot) return; if (p.glyph > 0.5 && !inG) { gy.push(p.y); inG = true; } else if (p.glyph < 0.2) inG = false; });
+    for (let i = 1; i < gy.length; i++) est.push({ v: gy[i] - gy[i - 1], kind: 'glyph' });
+  });
+  const pick = kind => est.filter(e => e.kind === kind && e.v > tw * 0.3).map(e => e.v).sort((a, b) => a - b);
+  let layerH = 0;
+  for (const kind of ['mid', 'top', 'glyph']) {
+    const v = pick(kind);
+    if (v.length) {
+      // runs can be 2+ layers of one colour: use the lower cluster
+      const lo = v[0];
+      const fam = v.filter(x => x < lo * 1.35);
+      layerH = fam[fam.length >> 1];
+      break;
+    }
+  }
+  if (!layerH) layerH = tw * 0.88;
+  const contentH = t => t.cBot - t.cTop;
+  const filled = ordered.filter(t => t.cTop >= 0 && t.cBot > t.cTop && contentH(t) > layerH * 0.5);
+  if (!filled.length) return { ok: false, reason: 'Found tubes but no liquid' };
+  // Height of a full tube: the tallest tubes (most tubes are full); use the median of those
+  const hs = filled.map(contentH).sort((a, b) => a - b);
+  const top = hs.filter(h => h >= hs[hs.length - 1] * 0.9);
+  const fullH = top[top.length >> 1];
+  // Capacity: colour boundaries sit exactly a whole number of layers above the bottom of the liquid.
+  // Pick the capacity whose layer height explains them best (small capacities win ties); the
+  // layer-height estimate above only breaks near-ties.
+  let capacity = Math.max(2, Math.min(8, Math.round(fullH / layerH)));
+  const bnd = fromBottom.filter(d => d > tw * 0.25 && d < fullH - tw * 0.25);
+  if (bnd.length >= 2) {
+    let bestScore = Infinity;
+    for (let K = 2; K <= 8; K++) {
+      const Lk = fullH / K;
+      let err = 0;
+      bnd.forEach(d => { const q = d / Lk; err += Math.abs(q - Math.round(q)) + (Math.round(q) < 1 || Math.round(q) > K - 1 ? 0.5 : 0); });
+      const score = err / bnd.length + 0.015 * K + 0.08 * Math.abs(Math.log(Lk / layerH));
+      if (score < bestScore - 1e-9) { bestScore = score; capacity = K; }
+    }
+  }
+  layerH = fullH / capacity;
+  const runLens = est.map(e => e.kind[0] + Math.round(e.v));
+  const debugBnd = bnd.map(Math.round);
+
+  // ---------- 6. read each layer ----------
+  const layers = [];
+  ordered.forEach((t, ti) => {
+    t.layers = [];
+    if (!filled.includes(t)) return;
+    const n = Math.max(1, Math.min(capacity, Math.round(contentH(t) / layerH)));
+    const lh = contentH(t) / n;
+    for (let i = 0; i < n; i++) {
+      const ya = t.cTop + i * lh, yb = ya + lh;
+      const inner = t.prof.filter(p => p.y >= ya + lh * 0.25 && p.y <= yb - lh * 0.25);
+      const c = median3(inner.map(p => p.c));
+      const glyph = inner.reduce((a, p) => a + p.glyph, 0) / Math.max(1, inner.length);
+      const L = { tube: ti, i, c, glyph };
+      t.layers.push(L); layers.push(L);
+    }
+  });
+  // hidden layers carry a white "?"; layers of the same dull colour next to them are hidden too
+  const isGlyph = l => l.glyph > 0.03 && l.glyph < 0.85;
+  const hidCols = layers.filter(isGlyph).map(l => l.c);
+  layers.forEach(l => { l.hidden = isGlyph(l) || (hidCols.length > 0 && satOf(l.c) < 0.2 && hidCols.some(h => dist(h, l.c) < 22)); });
+  // the top layer is always visible
+  ordered.forEach(t => { if (t.layers[0]) t.layers[0].hidden = false; });
+
+  // ---------- 7. group colours ----------
+  const clusters = [];
+  layers.filter(l => !l.hidden).forEach(l => {
+    let m = null, md = 1e9;
+    clusters.forEach(c => { const d = dist(c.mean, l.c); if (d < md) { md = d; m = c; } });
+    if (m && md < 38) { m.items.push(l); m.mean = median3(m.items.map(x => x.c)); }
+    else clusters.push({ mean: l.c, items: [l] });
+    l.cluster = null;
+  });
+  // final assignment to the nearest cluster mean
+  layers.filter(l => !l.hidden).forEach(l => {
+    let md = 1e9; clusters.forEach((c, ci) => { const d = dist(c.mean, l.c); if (d < md) { md = d; l.cluster = ci; } });
+  });
+  const names = nameColours(clusters.map(c => c.mean));
+  const hex = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+
+  let outRows = rows.map(r => r.t.map(t => t.layers.map(l => l.hidden ? '?' : names[l.cluster])));
+  // Safety net: if the colour counts don't add up, a dull dark "colour" sitting only at the top of
+  // tubes is probably empty glass. Drop it if that makes the counts add up.
+  const addsUp = rws => {
+    const cnt = {}; let hid = 0;
+    rws.flat().forEach(tb => tb.forEach(c => { if (c === '?') hid++; else cnt[c] = (cnt[c] || 0) + 1; }));
+    const vals = Object.values(cnt); if (vals.some(v => v > capacity)) return false;
+    const extra = hid - vals.reduce((a, v) => a + capacity - v, 0);
+    return extra >= 0 && extra % capacity === 0;
+  };
+  let removed = null;
+  if (!addsUp(outRows)) {
+    clusters.forEach((c, ci) => {
+      if (removed) return;
+      const l = (c.mean[0] + c.mean[1] + c.mean[2]) / 3;
+      if (!(satOf(c.mean) < 0.4 && l < 100)) return;
+      const nm = names[ci];
+      // only where it sits at the top of a tube (empty space is always on top)
+      const onlyTop = outRows.flat().every(tb => { let i = 0; while (i < tb.length && tb[i] === nm) i++; return !tb.slice(i).includes(nm); });
+      if (!onlyTop) return;
+      const trial = outRows.map(r => r.map(tb => tb.filter(x => x !== nm)));
+      if (addsUp(trial)) { outRows = trial; removed = ci; }
+    });
+  }
+  const keep = clusters.map((_, i) => i !== removed);
+  return {
+    ok: true, capacity,
+    colors: clusters.map((c, i) => ({ name: names[i], hex: hex(c.mean) })).filter((_, i) => keep[i]),
+    rows: outRows,
+    debug: { W, H, tubes: ordered.length, tubeW: tw, tubeH, layerH, capacity, bnd: debugBnd.slice(0, 20) },
+  };
+}
+
+function nameColours(cols) {
+  const base = cols.map(([r, g, b]) => {
+    r /= 255; g /= 255; b /= 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    let h = 0;
+    if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+    if (s < 0.15 || d < 0.08) return l > 0.8 ? 'white' : l < 0.15 ? 'black' : 'grey';
+    if (h < 14 || h >= 340) return l < 0.33 ? 'maroon' : l > 0.58 ? 'pink' : 'red';
+    if (h < 40) return l < 0.36 ? 'brown' : 'orange';
+    if (h < 65) return l < 0.3 ? 'olive' : 'yellow';
+    if (h < 150) return l < 0.3 ? 'dark green' : 'light green';
+    if (h < 170) return l < 0.3 ? 'dark green' : 'mint';
+    if (h < 195) return 'teal';
+    if (h < 220) return l > 0.55 ? 'light blue' : 'blue';
+    if (h < 255) return l < 0.25 ? 'navy' : 'blue';
+    if (h < 285) return 'purple';
+    if (h < 325) return l < 0.3 ? 'plum' : 'magenta';
+    return l < 0.35 ? 'maroon' : 'pink';
+  });
+  const seen = {};
+  return base.map(n => { seen[n] = (seen[n] || 0) + 1; return seen[n] > 1 ? `${n} ${seen[n]}` : n; });
+}
+
+if (typeof module !== 'undefined') module.exports = { readTubesFromImage };
+
+</script>
+<script id="solver-src">
+// Water Sort solver engine — works with hidden ("?") layers.
+// Cell encoding inside the engine: visible colour c -> c ; hidden colour c -> c | 64.
+// Board encoding from the UI: tubes bottom->top, colour index >= 0, unknown hidden -> -1.
+
+const HID = 64;
+// Search effort is measured in positions examined, never in seconds, so every device gives the same answer.
+let WORK = 0;
+
+function topRun(t) {
+  const n = t.length;
+  if (!n) return 0;
+  const c = t[n - 1];
+  if (c & HID) return 0;
+  let k = 1;
+  while (k < n && t[n - 1 - k] === c) k++;
+  return k;
+}
+
+function isDone(t, K) {
+  if (!t.length) return true;
+  if (t.length !== K) return false;
+  const c = t[0];
+  if (c & HID) return false;
+  for (let i = 1; i < K; i++) if (t[i] !== c) return false;
+  return true;
+}
+
+function isWon(tubes, K) {
+  for (const t of tubes) if (!isDone(t, K)) return false;
+  return true;
+}
+
+function genMoves(tubes, K) {
+  const res = [];
+  let firstEmpty = -1;
+  for (let j = 0; j < tubes.length; j++) if (!tubes[j].length) { firstEmpty = j; break; }
+  for (let i = 0; i < tubes.length; i++) {
+    const s = tubes[i], n = s.length;
+    if (!n) continue;
+    const c = s[n - 1];
+    if (c & HID) continue;
+    const run = topRun(s);
+    const pure = run === n;
+    if (pure && n === K) continue; // finished tube
+    for (let j = 0; j < tubes.length; j++) {
+      if (j === i) continue;
+      const d = tubes[j], m = d.length;
+      if (m === 0) {
+        if (j !== firstEmpty || pure) continue;
+        res.push([i, j, run, 0]);
+      } else if (m < K && d[m - 1] === c) {
+        const amt = Math.min(run, K - m);
+        // score: joining same colour is good; finishing a tube is great
+        let score = 2 + amt;
+        if (m + amt === K && topRun(d) === m) score += 5;
+        if (amt === run && run < n) score += 1; // uncovers something
+        res.push([i, j, amt, score]);
+      }
+    }
+  }
+  return res;
+}
+
+// Apply move; returns {tubes, reveal} where reveal = index of tube whose new top got revealed (or -1)
+function applyMove(tubes, mv) {
+  const [i, j, amt] = mv;
+  const out = tubes.slice();
+  const s = tubes[i].slice(), d = tubes[j].slice();
+  const c = s[s.length - 1];
+  for (let k = 0; k < amt; k++) { s.pop(); d.push(c); }
+  let reveal = -1;
+  if (s.length && (s[s.length - 1] & HID)) { s[s.length - 1] &= ~HID; reveal = i; }
+  out[i] = s; out[j] = d;
+  return { tubes: out, reveal };
+}
+
+function keyOf(tubes) {
+  const parts = new Array(tubes.length);
+  for (let i = 0; i < tubes.length; i++) parts[i] = String.fromCharCode.apply(null, tubes[i]);
+  parts.sort();
+  return parts.join('\u00c8');
+}
+
+function heuristic(tubes) {
+  // number of colour segments beyond the minimum; hidden cells counted by true colour
+  let seg = 0;
+  const seen = new Set();
+  for (const t of tubes) {
+    let prev = -1;
+    for (let k = 0; k < t.length; k++) {
+      const c = t[k] & ~HID;
+      seen.add(c);
+      if (c !== prev) { seg++; prev = c; }
+    }
+  }
+  return seg - seen.size;
+}
+
+class Heap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(x) {
+    const a = this.a; a.push(x);
+    let i = a.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (a[p].f <= x.f) break; a[i] = a[p]; i = p; }
+    a[i] = x;
+  }
+  pop() {
+    const a = this.a, top = a[0], last = a.pop();
+    if (a.length) {
+      let i = 0; const n = a.length;
+      while (true) {
+        let l = 2 * i + 1, r = l + 1, m = i;
+        let mf = last.f;
+        if (l < n && a[l].f < mf) { m = l; mf = a[l].f; }
+        if (r < n && a[r].f < mf) { m = r; }
+        if (m === i) break;
+        a[i] = a[m]; i = m;
+      }
+      a[i] = last;
+    }
+    return top;
+  }
+}
+
+// Weighted A* on a fully-known state. Returns array of moves [i,j,amt] or null.
+function solveKnown(start, K, limit = 60000, w = 2) {
+  if (isWon(start, K)) return [];
+  const heap = new Heap();
+  const best = new Map();
+  const k0 = keyOf(start);
+  best.set(k0, 0);
+  heap.push({ t: start, g: 0, f: w * heuristic(start), path: null });
+  let nodes = 0;
+  while (heap.size) {
+    const cur = heap.pop();
+    WORK++;
+    if (++nodes > limit) return null;
+    const moves = genMoves(cur.t, K);
+    for (const mv of moves) {
+      const { tubes } = applyMove(cur.t, mv);
+      const g = cur.g + 1;
+      const k = keyOf(tubes);
+      const b = best.get(k);
+      if (b !== undefined && b <= g) continue;
+      best.set(k, g);
+      const node = { t: tubes, g, f: g + w * heuristic(tubes), path: { mv, prev: cur.path } };
+      if (isWon(tubes, K)) {
+        const out = []; let p = node.path;
+        while (p) { out.push(p.mv); p = p.prev; }
+        return out.reverse();
+      }
+      heap.push(node);
+    }
+  }
+  return null;
+}
+
+// Fast yes/no solvability: DFS with good move ordering
+let lastDFSNodes = 0;
+function solvableDFS(start, K, limit = 25000) {
+  lastDFSNodes = 0;
+  if (isWon(start, K)) return true;
+  const seen = new Set([keyOf(start)]);
+  const stack = [start];
+  let nodes = 0;
+  while (stack.length) {
+    const t = stack.pop();
+    lastDFSNodes = nodes + 1;
+    WORK++;
+    if (++nodes > limit) return null; // unknown
+    const moves = genMoves(t, K).sort((a, b) => a[3] - b[3]); // best last (popped first)
+    for (const mv of moves) {
+      const { tubes } = applyMove(t, mv);
+      if (isWon(tubes, K)) return true;
+      const k = keyOf(tubes);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      stack.push(tubes);
+    }
+  }
+  return false;
+}
+
+
+// ---------- information-limited rollouts ----------
+// A quick policy that only uses what a player can see: from the current board it looks a few
+// moves ahead for ways to uncover the next hidden layer and picks the one leaving the most
+// room to manoeuvre. Hidden colours are never consulted when choosing.
+function visScore(tubes, K) {
+  let score = 0;
+  for (const t of tubes) {
+    if (!t.length) { score += 6; continue; }
+    let seg = 0, prev = -1, hiddenBelow = 0;
+    for (let k = 0; k < t.length; k++) {
+      const c = t[k];
+      if (c & HID) { hiddenBelow++; prev = -1; continue; }
+      if (c !== prev) { seg++; prev = c; }
+    }
+    score -= seg;
+    const run = topRun(t);
+    if (run === t.length && !hiddenBelow) score += t.length === K ? 3 : 1;   // clean tube
+    score += (K - t.length) * 0.5;                                          // free space
+  }
+  return score;
+}
+function policyStep(state, K, nodeLimit) {
+  const seen = new Set([keyOf(state)]);
+  let queue = [{ t: state, path: [] }], nodes = 0, best = null;
+  while (queue.length && nodes < nodeLimit) {
+    const next = [];
+    for (const cur of queue) {
+      if (++nodes > nodeLimit) break;
+      for (const mv of genMoves(cur.t, K)) {
+        const r = applyMove(cur.t, mv);
+        const path = cur.path.concat([mv]);
+        if (r.reveal >= 0) {
+          const masked = r.tubes.slice(); const rt = masked[r.reveal].slice();
+          rt[rt.length - 1] |= HID; masked[r.reveal] = rt;          // do not peek at the new colour
+          const sc = visScore(masked, K) - 0.15 * path.length;
+          if (!best || sc > best.sc) best = { sc, path };
+          continue;
+        }
+        const k = keyOf(r.tubes);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        next.push({ t: r.tubes, path });
+      }
+    }
+    queue = next;
+  }
+  return best ? best.path : null;
+}
+function hasHidden(tubes) { for (const t of tubes) for (const c of t) if (c & HID) return true; return false; }
+function rollout(state, K, nodeLimit = 300, maxSteps = 60) {
+  let t = state;
+  for (let i = 0; i < maxSteps; i++) {
+    if (isWon(t, K)) return true;
+    if (!hasHidden(t)) return !!solveKnown(t, K, 20000, 2);
+    const path = policyStep(t, K, nodeLimit);
+    if (!path) return false;
+    t = runPrefix(t, path);
+  }
+  return false;
+}
+
+// ---------- belief over hidden cells ----------
+
+function analyse(board) {
+  const K = board.capacity;
+  const C = board.colors.length;
+  const count = new Array(C).fill(0);
+  const hidden = [];
+  board.tubes.forEach((t, i) => t.forEach((c, k) => {
+    if (c < 0) hidden.push([i, k]); else count[c]++;
+  }));
+  const missing = count.map(n => K - n);
+  const problems = [];
+  missing.forEach((m, c) => { if (m < 0) problems.push(`${board.colors[c].name} appears ${count[c]} times (max ${K})`); });
+  const totalMissing = missing.reduce((a, b) => a + Math.max(0, b), 0);
+  if (totalMissing !== hidden.length) problems.push(`${hidden.length} hidden layers but ${totalMissing} missing colour layers`);
+  board.tubes.forEach((t, i) => { if (t.length > K) problems.push(`tube ${i + 1} has ${t.length} layers (max ${K})`); });
+  board.tubes.forEach((t, i) => { if (t.length && t[t.length - 1] < 0) problems.push(`tube ${i + 1}: top layer is hidden`); });
+  return { K, C, count, missing, hidden, problems };
+}
+
+function logMultinomial(missing) {
+  const lf = n => { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; };
+  const tot = missing.reduce((a, b) => a + b, 0);
+  return lf(tot) - missing.reduce((a, m) => a + lf(m), 0);
+}
+
+function makeRng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+
+function enumerateAssignments(missing, n, cap) {
+  const out = [];
+  const cur = [];
+  const rem = missing.slice();
+  (function rec() {
+    if (out.length >= cap) return;
+    if (cur.length === n) { out.push(cur.slice()); return; }
+    for (let c = 0; c < rem.length; c++) {
+      if (rem[c] > 0) { rem[c]--; cur.push(c); rec(); cur.pop(); rem[c]++; }
+    }
+  })();
+  return out;
+}
+
+function sampleAssignments(missing, n, N, rng) {
+  const bag = [];
+  missing.forEach((m, c) => { for (let k = 0; k < m; k++) bag.push(c); });
+  const seen = new Set(), out = [];
+  let tries = 0;
+  while (out.length < N && tries < N * 20) {
+    tries++;
+    const a = bag.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    const k = a.join(',');
+    if (seen.has(k)) continue;
+    seen.add(k); out.push(a);
+  }
+  return out;
+}
+
+function buildState(board, hidden, assign, extraEmpty) {
+  const tubes = board.tubes.map(t => t.slice());
+  hidden.forEach(([i, k], h) => { tubes[i][k] = assign[h] | HID; });
+  for (let e = 0; e < extraEmpty; e++) tubes.push([]);
+  return tubes;
+}
+
+function runPrefix(state, prefix) {
+  let t = state;
+  for (const mv of prefix) t = applyMove(t, mv).tubes;
+  return t;
+}
+
+const mvKey = p => p.map(m => m[0] + '>' + m[1]).join(' ');
+
+
+// ---------- proof search ----------
+// Tries every legal pour from every position, with no shortcuts and no move ordering. It is kept apart
+// from the planner on purpose: a "can't be won" verdict is only shown as proved when this search has
+// run out of positions. Returns win: true / false (proved) / null (too big to finish).
+function exhaustive(start, K, cap) {
+  const key = t => t.map(x => x.join(',')).sort().join('|');
+  const first = start.map(x => x.map(c => c & ~HID));
+  const seen = new Set([key(first)]), stack = [first];
+  let best = 0;
+  while (stack.length) {
+    const t = stack.pop();
+    let done = 0, all = true;
+    for (const x of t) { if (!x.length) continue; if (x.length === K && x.every(c => c === x[0])) done++; else all = false; }
+    if (done > best) best = done;
+    if (all) return { win: true, states: seen.size, best };
+    for (let i = 0; i < t.length; i++) {
+      const s = t[i]; if (!s.length) continue;
+      const c = s[s.length - 1];
+      let run = 1; while (run < s.length && s[s.length - 1 - run] === c) run++;
+      for (let j = 0; j < t.length; j++) {
+        if (i === j) continue;
+        const d = t[j];
+        if (d.length >= K || (d.length && d[d.length - 1] !== c)) continue;
+        const n = Math.min(run, K - d.length);
+        const nt = t.slice(); nt[i] = s.slice(0, s.length - n); nt[j] = d.concat(s.slice(s.length - n));
+        const k = key(nt);
+        if (seen.has(k)) continue;
+        if (seen.size >= cap) return { win: null, states: seen.size, best };
+        seen.add(k); stack.push(nt);
+      }
+    }
+  }
+  return { win: false, states: seen.size, best };
+}
+// Runs the proof search on every filling. proven = every filling was searched to the end and none can be won.
+function proveDead(states, K, opts, t0) {
+  let positions = 0, best = 0, proven = true, winFound = false, budget = opts.proofBudget || 6000000;
+  for (let i = 0; i < states.length; i++) {
+    const r = exhaustive(states[i], K, Math.max(1, Math.min(opts.proofCap || 3000000, budget - positions)));
+    positions += r.states; best = Math.max(best, r.best);
+    if (r.win === true) { winFound = true; proven = false; }
+    else if (r.win === null) proven = false;
+    if (opts.progress) opts.progress({ phase: 'proof', done: i + 1, total: states.length, ms: Date.now() - t0 });
+    if (positions >= budget) { if (i < states.length - 1) proven = false; break; }
+  }
+  return { proven, winFound, positions, best };
+}
+
+// ---------- look-ahead over reveals (brute force when few "?" are left) ----------
+// Every way to reach the next hidden layer, using only what is visible.
+function revealPrefixes(V, K, maxNodes, maxCands) {
+  const out = [], seen = new Set([keyOf(V)]), ends = new Set();
+  let queue = [{ t: V, path: [] }], nodes = 0;
+  outer: while (queue.length) {
+    const next = [];
+    for (const cur of queue) {
+      if (++nodes > maxNodes) break outer;
+      WORK++;
+      for (const mv of genMoves(cur.t, K)) {
+        const r = applyMove(cur.t, mv);
+        const path = cur.path.concat([mv]);
+        if (r.reveal >= 0) {
+          const ek = r.tubes.map(t => t.join(',')).join('|');
+          if (!ends.has(ek)) { ends.add(ek); out.push(path); if (out.length >= maxCands) break outer; }
+          continue;
+        }
+        const k = keyOf(r.tubes);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        next.push({ t: r.tubes, path });
+      }
+    }
+    queue = next;
+  }
+  return out;
+}
+// value(V, F) = how many of the fillings F the best play wins from the visible board V, when each
+// hidden colour is learned only as it is uncovered. Exact when F holds every possible filling and the
+// effort budget is not hit; otherwise the remaining branches are scored optimistically.
+function lookahead(V0, fills, hpos, K, opts, spent) {
+  const budget = opts.lookBudget || 40000000;
+  const solMemo = new Map(), memo = new Map();
+  let approx = false, gaveUp = false;
+  const UNK = 63 | HID;
+  // hidden cells get the filling's colour; a cell just uncovered (63) shows the filling's colour too
+  const fullState = (V, f) => V.map((t, i) => t.map((c, k) => c === UNK ? (f[hpos.get(i * 64 + k)] | HID) : c === 63 ? f[hpos.get(i * 64 + k)] : c));
+  const vkey = V => V.map(t => String.fromCharCode.apply(null, t)).join('È');
+  let rootBest = 0, lastTick = Date.now();
+  const solvable = st => {
+    if (opts.onTick && Date.now() - lastTick > 900) { lastTick = Date.now(); opts.onTick(rootBest, fills.length); }
+    const k = keyOf(st);
+    if (solMemo.has(k)) return solMemo.get(k);
+    let r = solvableDFS(st, K, opts.dfsLimit || 60000);
+    if (r === null) { r = !!(solveKnown(st, K, opts.astarLimit || 150000, 2) || solveKnown(st, K, opts.astarLimit || 150000, 5)); if (!r) gaveUp = true; }
+    solMemo.set(k, r);
+    return r;
+  };
+  const prefixToReveal = (st, sol) => { const pre = []; let t = st; for (const mv of sol) { pre.push(mv); const r = applyMove(t, mv); t = r.tubes; if (r.reveal >= 0) break; } return pre; };
+  function value(V, F, depth) {
+    if (!F.length) return { v: 0 };
+    const key = vkey(V) + '#' + F.join(',');
+    if (memo.has(key)) return memo.get(key);
+    let res;
+    if (!hasHidden(V)) res = { v: solvable(V) ? F.length : 0 };
+    else if (F.length === 1 && depth > 0) res = { v: solvable(fullState(V, fills[F[0]])) ? 1 : 0 };   // the root always needs actual moves
+    else {
+      const root = depth === 0;
+      const prefixes = revealPrefixes(V, K, root ? (opts.searchNodes || 25000) : (opts.deepNodes || 6000), root ? (opts.searchCands || 200) : (opts.deepCands || 60));
+      // solutions of a few fillings reach the next "?" by routes the breadth-first search may miss
+      const nSol = Math.min(root ? 12 : 3, F.length);
+      for (let i = 0; i < nSol; i++) {
+        const st = fullState(V, fills[F[Math.floor(i * F.length / nSol)]]);
+        const sol = solveKnown(st, K, 40000, 2.5);
+        if (sol && sol.length) prefixes.push(prefixToReveal(st, sol));
+      }
+      const uniq = new Map(); prefixes.forEach(p => { const k = mvKey(p); if (!uniq.has(k)) uniq.set(k, p); });
+      let cands = [...uniq.values()].map(p => ({ p, after: runPrefix(V, p) }));
+      if (!cands.length) res = { v: 0 };
+      else {
+        // upper bound: fillings still solvable (with full knowledge) after the prefix
+        const step = Math.max(1, Math.floor(F.length / 16));
+        const sub = F.length <= 16 ? F : F.filter((_, i) => i % step === 0).slice(0, 16);
+        cands.forEach(c => { c.q = sub.filter(f => solvable(fullState(c.after, fills[f]))).length; });
+        cands.sort((a, b) => b.q - a.q || a.p.length - b.p.length);
+        cands = cands.slice(0, root ? (opts.rootBranch || 12) : (opts.branch || 5));
+        cands.forEach(c => { c.ub = sub === F ? c.q : F.filter(f => solvable(fullState(c.after, fills[f]))).length; });
+        cands.sort((a, b) => b.ub - a.ub || a.p.length - b.p.length);
+        let best = { v: -1 };
+        for (const c of cands) {
+          if (c.ub <= best.v) break;
+          let v;
+          if (c.ub === 0) v = 0;
+          else if (spent() > budget) { v = c.ub; approx = true; }
+          else {
+            // the last move of the prefix uncovers exactly one hidden layer: branch on its colour
+            const r = c.after.findIndex(t => t.length && t[t.length - 1] === 63);
+            const idx = c.after[r].length - 1, h = hpos.get(r * 64 + idx);
+            const groups = new Map();
+            F.forEach(f => { const col = fills[f][h]; if (!groups.has(col)) groups.set(col, []); groups.get(col).push(f); });
+            v = 0;
+            for (const [col, G] of groups) {
+              const V2 = c.after.slice(); V2[r] = c.after[r].slice(); V2[r][idx] = col;
+              v += value(V2, G, depth + 1).v;
+            }
+          }
+          if (v > best.v) best = { v, prefix: c.p, ub: c.ub };
+          if (best.v === F.length) break;
+          if (root) { rootBest = Math.max(rootBest, best.v); if (opts.onRoot) opts.onRoot(best.v, F.length); }
+        }
+        res = best;
+      }
+    }
+    memo.set(key, res);
+    return res;
+  }
+  const r = value(V0, fills.map((_, i) => i), 0);
+  return { v: r.v, prefix: r.prefix, approx, fullState, solvable, gaveUp: () => gaveUp };
+}
+
+
+function planLookahead(board, A, opts, describe, realTubes, extraEmpty, spent, t0) {
+  const { K, hidden, missing } = A;
+  const total = Math.exp(logMultinomial(missing));
+  const exactMax = opts.exactMax || 3000;
+  const exact = total <= exactMax + 0.5;
+  // every possible filling when there are few; otherwise a fixed sample (same board -> same sample)
+  const fills = exact ? enumerateAssignments(missing, hidden.length, exactMax + 1)
+    : sampleAssignments(missing, hidden.length, opts.lookSamples || 48, makeRng(opts.seed || 12345));
+  const hpos = new Map(); hidden.forEach(([i, k], h) => hpos.set(i * 64 + k, h));
+  const V0 = buildState(board, [], [], extraEmpty).map(t => t.map(c => c < 0 ? (63 | HID) : c));
+  let lastP = -1;
+  const res = lookahead(V0, fills, hpos, K, Object.assign({}, opts, {
+    onRoot: (v, n) => { const p = Math.round(100 * v / n); if (p !== lastP) { lastP = p; (opts.progress || (() => {}))({ phase: 'deep', done: v, total: n, ms: Date.now() - t0 }); } },
+    onTick: (v, n) => (opts.progress || (() => {}))({ phase: 'deep', done: v, total: n, ms: Date.now() - t0 }),
+  }), spent);
+  // Guesses: try every filling, keep the ones that can still be won (with full knowledge), and count how
+  // often each colour sits in each "?" among them. If none can be won, fall back to plain counts.
+  const H = hidden.length;
+  let winnable = null;
+  if (fills.length <= (opts.condMax || 800)) winnable = fills.filter(f => res.solvable(res.fullState(V0, f)));
+  const basis = winnable && winnable.length ? winnable : null;
+  const guesses = hidden.map(([tube, index], h) => {
+    let options;
+    if (basis) {
+      const freq = new Map(); basis.forEach(f => freq.set(f[h], (freq.get(f[h]) || 0) + 1));
+      options = [...freq.entries()].map(([c, n]) => ({ color: c, p: n / basis.length }));
+    } else options = missing.map((m, c) => ({ color: c, p: m / H })).filter(o => o.p > 0);
+    return { tube, index, options: options.sort((a, b) => b.p - a.p || a.color - b.color) };
+  });
+  const winnableCount = winnable ? winnable.length : null;
+  if (!res.prefix || res.v <= 0) {
+    // Never call a board lost on the planner's word alone: try every move of every filling.
+    const proof = exact ? proveDead(fills.map(f => res.fullState(V0, f)), K, opts, t0) : { proven: false, winFound: false, positions: 0, best: 0 };
+    return { ok: true, solvable: false, hiddenCount: H, tested: fills.length, totalFillings: total, exact, guesses, winnable: winnableCount, tubes: realTubes,
+      proof: { proven: proof.proven, winFound: proof.winFound, positions: proof.positions, best: proof.best, colours: board.tubes.filter(t => t.length).length ? Math.round(board.tubes.reduce((a, t) => a + t.length, 0) / K) : 0 } };
+  }
+  // a full route for one filling this plan wins, to show what could follow
+  let full = null;
+  for (const f of fills) {
+    const st = res.fullState(runPrefix(V0, []), f);
+    const after = runPrefix(st, res.prefix);
+    if (!res.solvable(after)) continue;
+    const rest = solveKnown(after, K, 150000, 2) || solveKnown(after, K, 200000, 5);
+    if (rest) { full = describe(st, res.prefix.concat(rest)); break; }
+  }
+  const st0 = res.fullState(V0, fills[0]);
+  const step = describe(st0, res.prefix).map(m => { if (m.reveal) m.reveal.color = -1; return m; });
+  return {
+    ok: true, solvable: true, hiddenCount: H, step, full, guesses,
+    exact, approx: res.approx, wins: res.v, checked: fills.length, robustness: res.v / fills.length, winnable: winnableCount,
+    guaranteed: exact && !res.approx && res.v === fills.length,
+    tested: fills.length, totalFillings: total, tubes: realTubes, elapsed: Date.now() - t0,
+  };
+}
+
+// Main entry. Colours are first put in a fixed order (order of first appearance on the board), so the
+// answer does not depend on how the colours happened to be listed.
+function plan(board, opts = {}) {
+  const order = [], seen = new Set();
+  board.tubes.forEach(t => t.forEach(c => { if (c >= 0 && !seen.has(c)) { seen.add(c); order.push(c); } }));
+  board.colors.forEach((_, c) => { if (!seen.has(c)) order.push(c); });
+  const toCanon = []; order.forEach((c, i) => { toCanon[c] = i; });
+  const cb = { capacity: board.capacity, colors: order.map(c => board.colors[c]), tubes: board.tubes.map(t => t.map(c => c < 0 ? c : toCanon[c])) };
+  const r = planCore(cb, opts);
+  const back = c => (c >= 0 && c < order.length ? order[c] : c);
+  const fixMoves = ms => ms && ms.forEach(m => { m.color = back(m.color); if (m.reveal && m.reveal.color >= 0) m.reveal.color = back(m.reveal.color); });
+  fixMoves(r.step); if (r.full !== r.step) fixMoves(r.full);
+  if (r.guesses) r.guesses.forEach(g => g.options.forEach(o => { o.color = back(o.color); }));
+  return r;
+}
+
+function planCore(board, opts = {}) {
+  const extraEmpty = opts.extraEmpty || 0;
+  const budgetMs = opts.budgetMs || 9000;
+  const progress = opts.progress || (() => {});
+  const t0 = Date.now();
+  const w0 = WORK;
+  const workBudget = opts.workBudget || 600000;
+  const spent = () => WORK - w0;
+  const A = analyse(board);
+  if (A.problems.length) return { ok: false, problems: A.problems };
+  const { K, hidden, missing } = A;
+  const realTubes = board.tubes.length + extraEmpty;
+
+  const describe = (state, moves) => {
+    // walk the moves and annotate colours/reveals
+    let t = state; const out = [];
+    for (const mv of moves) {
+      const s = t[mv[0]];
+      const color = s[s.length - 1];
+      const r = applyMove(t, mv);
+      const rec = { from: mv[0], to: mv[1], amount: mv[2], color };
+      if (r.reveal >= 0) rec.reveal = { tube: r.reveal, index: r.tubes[r.reveal].length - 1, color: r.tubes[r.reveal][r.tubes[r.reveal].length - 1] };
+      out.push(rec); t = r.tubes;
+    }
+    return out;
+  };
+
+  if (!hidden.length) {
+    const st = buildState(board, hidden, [], extraEmpty);
+    const sol = solveKnown(st, K, 400000, 1) || solveKnown(st, K, 400000, 1.5) || solveKnown(st, K, 400000, 4);
+    if (!sol) {
+      const proof = proveDead([st], K, opts, t0);
+      return { ok: true, solvable: false, hiddenCount: 0, tubes: realTubes, tested: 1,
+        proof: { proven: proof.proven, winFound: proof.winFound, positions: proof.positions, best: proof.best, colours: Math.round(board.tubes.reduce((a, t) => a + t.length, 0) / K) } };
+    }
+    return { ok: true, solvable: true, hiddenCount: 0, step: describe(st, sol), full: describe(st, sol), robustness: 1, tested: 1, tubes: realTubes };
+  }
+
+  // 1) choose the set of possible fillings to test
+  const logN = logMultinomial(missing);
+  const totalFillings = Math.exp(logN);
+  let samples;
+  if (totalFillings <= 120) samples = enumerateAssignments(missing, hidden.length, 200);
+  else samples = sampleAssignments(missing, hidden.length, opts.samples || 200, makeRng(opts.seed || 12345));
+
+  // Few possible fillings left: brute force over every one of them (exact, best possible play).
+  // Too many to list: the sampling method, which benchmarked best there.
+  const nFill = Math.exp(logMultinomial(A.missing));
+  if (!opts.legacy && (opts.forceLookahead || nFill <= (opts.exactMax || 3000) + 0.5)) return planLookahead(board, A, opts, describe, realTubes, extraEmpty, spent, t0);
+
+  // 2) solve each filling with full knowledge
+  const states = samples.map(a => buildState(board, hidden, a, extraEmpty));
+  const sols = [];
+  for (let s = 0; s < states.length; s++) {
+    if (spent() > workBudget * 0.5 && sols.filter(Boolean).length >= 5) { sols.push(undefined); continue; }
+    let sol = solveKnown(states[s], K, 30000, 2.5);
+    sols.push(sol || null);
+    progress({ phase: 'solving', done: s + 1, total: states.length });
+  }
+
+  // 3) candidate next-steps = every way found to reach the next hidden layer
+  const cands = new Map();
+  const addCand = (pre, s) => {
+    const k = mvKey(pre);
+    if (!cands.has(k)) cands.set(k, { prefix: pre, support: [] });
+    if (s !== undefined) cands.get(k).support.push(s);
+  };
+  //    a) prefixes of the full-knowledge solutions
+  sols.forEach((sol, s) => {
+    if (!sol) return;
+    let t = states[s]; const pre = [];
+    for (const mv of sol) {
+      pre.push(mv);
+      const r = applyMove(t, mv); t = r.tubes;
+      if (r.reveal >= 0) break;
+    }
+    addCand(pre, s);
+  });
+  //    b) breadth-first search over what is visible (hidden colours unknown = 63)
+  {
+    const vis = buildState(board, hidden, hidden.map(() => 63), extraEmpty);
+    const seen = new Set([keyOf(vis)]);
+    const ends = new Set();
+    let queue = [{ t: vis, path: [] }], nodes = 0;
+    const maxCands = opts.searchCands || 200, maxNodes = opts.searchNodes || 25000;
+    outer: while (queue.length) {
+      const next = [];
+      for (const cur of queue) {
+        if (++nodes > maxNodes) break outer;
+        for (const mv of genMoves(cur.t, K)) {
+          const r = applyMove(cur.t, mv);
+          const path = cur.path.concat([mv]);
+          if (r.reveal >= 0) {
+            const ek = r.tubes.map(t => t.join(',')).join('|');
+            if (!ends.has(ek)) { ends.add(ek); addCand(path); if (cands.size >= maxCands) break outer; }
+            continue;
+          }
+          const k = keyOf(r.tubes);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          next.push({ t: r.tubes, path });
+        }
+      }
+      queue = next;
+    }
+  }
+
+  if (!cands.size) {
+    return { ok: true, solvable: false, hiddenCount: hidden.length, tested: samples.length, totalFillings, tubes: realTubes };
+  }
+
+  // 4) score candidates: quick round on a few fillings, then the best ones on all of them
+  const memo = new Map();
+  let lastCost = 0;
+  const solvableAfter = (s, prefix, limit) => {
+    const after = runPrefix(states[s], prefix);
+    const k = keyOf(after);
+    if (memo.has(k)) { const v = memo.get(k); lastCost = v.cost; return v.ok; }
+    const r = solvableDFS(after, K, limit) === true;
+    lastCost = r ? lastDFSNodes : limit;
+    memo.set(k, { ok: r, cost: lastCost });
+    return r;
+  };
+  let list = [...cands.values()];
+  list.forEach(c => { c.ok = new Array(samples.length).fill(null); });
+  const usable = samples.map((_, s) => s).filter(s => sols[s] !== undefined);
+  let bestFails = Infinity;
+  const evalOn = (c, idxs, limit, prune) => {
+    let fails = 0;
+    for (const s of idxs) {
+      if (c.ok[s] === null) {
+        if (spent() > workBudget) return;
+        c.ok[s] = solvableAfter(s, c.prefix, limit);
+        (c.cost || (c.cost = []))[s] = lastCost;
+      }
+      if (c.ok[s] === false && ++fails > bestFails + 1 && prune) { c.pruned = true; return; }
+    }
+    if (prune) bestFails = Math.min(bestFails, fails);
+  };
+  const score = c => {
+    c.checked = c.ok.filter(v => v !== null).length;
+    c.wins = c.ok.filter(v => v === true).length;
+    c.rate = c.checked ? c.wins / c.checked : 0;
+    const cs = (c.cost || []).filter(x => x !== undefined);
+    c.meanCost = cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : 0;
+  };
+  const quick = usable.slice(0, opts.quickN || 10);
+  list.forEach((c, ci) => { evalOn(c, quick, opts.quickLimit || 4000, true); if (ci % 25 === 0) progress({ phase: 'checking', done: ci + 1, total: list.length }); });
+  list.forEach(score);
+  list.forEach(c => { if (c.pruned) c.rate -= 1; });
+  list.sort((a, b) => b.rate - a.rate || a.prefix.length - b.prefix.length);
+  list = list.slice(0, opts.maxCands || 24);
+  list.forEach((c, ci) => { evalOn(c, usable, 15000, false); progress({ phase: 'checking', done: ci + 1, total: list.length }); });
+  list.forEach(score);
+  list.sort((a, b) => b.rate - a.rate || b.wins - a.wins || a.prefix.length - b.prefix.length);
+  // when two steps are almost equally safe, prefer the shorter one (we learn a hidden colour sooner)
+  const top = list[0].rate;
+  const near = list.filter(c => c.rate >= top - (opts.nearTol != null ? opts.nearTol : 0.02)).sort(opts.tieBreak === 'length' ? ((a, b) => a.prefix.length - b.prefix.length || b.rate - a.rate) : ((a, b) => (a.meanCost + (opts.lenW != null ? opts.lenW : 0) * a.prefix.length) - (b.meanCost + (opts.lenW != null ? opts.lenW : 0) * b.prefix.length)));
+  list = near.concat(list.filter(c => !near.includes(c)));
+  const best = list[0];
+
+  // 5) honest guesses: nothing on screen tells hidden layers apart, so each "?" is each missing colour
+  //    in proportion to how many of it are missing (never 0% for a colour that is still possible)
+  const okIdx = best.ok.map((v, s) => v ? s : -1).filter(s => s >= 0);
+  const Hn = hidden.length;
+  const winS = samples.map((_, i) => i).filter(i => sols[i]);
+  const guesses = hidden.map(([tube, index], h) => {
+    let options;
+    if (winS.length) {
+      const freq = new Map(); winS.forEach(i => freq.set(samples[i][h], (freq.get(samples[i][h]) || 0) + 1));
+      options = [...freq.entries()].map(([c, n]) => ({ color: c, p: n / winS.length }));
+    } else options = missing.map((m, c) => ({ color: c, p: m / Hn })).filter(o => o.p > 0);
+    return { tube, index, options: options.sort((a, b) => b.p - a.p || a.color - b.color) };
+  });
+
+  // 6) a full plan for the most "typical" working filling
+  let rep = okIdx[0], bestAgree = -1;
+  okIdx.forEach(s => {
+    let a = 0; guesses.forEach((g, h) => { if (g.options[0] && g.options[0].color === samples[s][h]) a++; });
+    if (a > bestAgree) { bestAgree = a; rep = s; }
+  });
+  let full = null;
+  if (rep !== undefined) {
+    const after = runPrefix(states[rep], best.prefix);
+    const rest = solveKnown(after, K, 120000, 2) || solveKnown(after, K, 200000, 5);
+    if (rest) full = describe(states[rep], best.prefix.concat(rest));
+  }
+
+  const anySolvable = sols.filter(Boolean).length;
+  return {
+    ok: true, solvable: true,
+    hiddenCount: hidden.length,
+    step: describe(states[usable[0]], best.prefix).map((m, i, arr) => {
+      if (m.reveal) m.reveal.color = -1; // real colour unknown until seen
+      return m;
+    }),
+    robustness: best.rate, wins: best.wins, checked: best.checked,
+    tested: samples.length, solvedFillings: anySolvable, totalFillings,
+    guesses, full, tubes: realTubes,
+    elapsed: Date.now() - t0,
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = { plan, analyse, solveKnown, applyMove, HID, planCore, exhaustive };
+
+</script>
+<script>
+(() => {
+const SOLVER_SRC = document.getElementById('solver-src').textContent;
+const $ = id => document.getElementById(id);
+// ---------- language ----------
+let LANG = (() => {
+  try { const s = localStorage.getItem('wss-lang'); if (s && I18N[s]) return s; } catch (e) {}
+  const n = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  return I18N[n] ? n : 'en';
+})();
+function t(key, vars) {
+  let s = I18N[LANG] && I18N[LANG][key] != null ? I18N[LANG][key] : (I18N.en[key] != null ? I18N.en[key] : key);
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? vars[k] : '');
+  return s;
+}
+// internal colour names stay English; only what is shown is translated ("red 2" -> "kırmızı 2")
+function colourLabel(name) {
+  if (!name) return '?';
+  const m = /^(.*?)(?: (\d+|[A-H]))?$/.exec(name);
+  const tr = LANG !== 'en' && COLOUR_NAMES[LANG] && COLOUR_NAMES[LANG][m[1]];
+  return tr ? tr + (m[2] ? ' ' + m[2] : '') : name;
+}
+function applyStatic() {
+  document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  $('drop-title').textContent = t(S.imageBlob ? 'uploadAnother' : 'upload');
+  $('btn-edit').textContent = t(S.editing ? 'doneEditing' : 'editTubes');
+  $('btn-shot').textContent = t($('shot').hidden ? 'showShot' : 'hideShot');
+  $('new-name').placeholder = t('namePh');
+  updateRestartBtn();
+  $('shot').alt = t('shotAlt');
+}
+const FALLBACK = ['#e53935','#1e88e5','#43a047','#fdd835','#8e24aa','#fb8c00','#00acc1','#d81b60','#6d4c41','#7cb342','#3949ab','#f06292','#26a69a','#c0ca33','#5e35b1','#ff7043'];
+
+// Example: the Level 5 board from your screenshot (tubes stored bottom -> top, -1 = hidden)
+const EXAMPLE = {
+  capacity: 4, label: 'Example · Level 5',
+  colors: [
+    { name: 'red', hex: '#d22f28' }, { name: 'dark green', hex: '#146b23' }, { name: 'pink', hex: '#ec5d7c' },
+    { name: 'brown', hex: '#7b4f1f' }, { name: 'orange', hex: '#ee8a1d' }, { name: 'magenta', hex: '#a2118e' },
+    { name: 'blue', hex: '#4b3fcf' }, { name: 'light green', hex: '#2ecb6c' }, { name: 'maroon', hex: '#7c1a3a' }],
+  tubes: [[-1,2,1,0],[-1,4,3,1],[-1,4,6,5],[-1,2,7,0],[-1,-1,8,3],[-1,7,6,1],[-1,-1,6,2],[-1,8,5,2],[-1,3,0,7],[],[]],
+  rows: [6, 5],
+};
+
+// rows = how many tubes sit in each on-screen row; always kept in sync with tubes
+function fixRows(b) {
+  const n = b.tubes.length;
+  let rows = Array.isArray(b.rows) ? b.rows.map(x => Math.max(0, x | 0)).filter(x => x > 0) : [];
+  let sum = rows.reduce((a, x) => a + x, 0);
+  if (!rows.length) { const per = n > 6 ? Math.ceil(n / Math.ceil(n / 6)) : n; rows = []; for (let i = 0; i < n; i += per) rows.push(Math.min(per, n - i)); }
+  else if (sum < n) rows[rows.length - 1] += n - sum;
+  else if (sum > n) { let extra = sum - n; for (let r = rows.length - 1; r >= 0 && extra; r--) { const d = Math.min(rows[r], extra); rows[r] -= d; extra -= d; } rows = rows.filter(x => x > 0); }
+  b.rows = rows.length ? rows : [0];
+  return b.rows;
+}
+const UNSEEN_HEX = '#6b7680';
+const UNSEEN_SHADES = ['#6b7680', '#a7adb3', '#3f4850', '#8c7f70', '#55707a', '#7a6f86'];
+const PRESETS = [['blue','#4b3fcf'],['light blue','#4fb3f6'],['dark green','#146b23'],['light green','#2ecb6c'],['yellow','#f2d33b'],['orange','#ee8a1d'],['brown','#7b4f1f'],['red','#d22f28'],['maroon','#7c1a3a'],['pink','#ec5d7c'],['magenta','#a2118e'],['purple','#6a2fb0'],['teal','#1aa39a'],['grey','#9aa3ab'],['white','#e9eef2'],['navy','#22306b']];
+// Colours that are completely hidden behind "?" get placeholder entries, so the counts add up.
+function normalizeColours(b) {
+  const used = new Set(); b.tubes.forEach(t => t.forEach(c => { if (c >= 0) used.add(c); }));
+  if (b.colors.some((c, i) => c.unseen && !used.has(i))) {
+    const map = [], cols = [];
+    b.colors.forEach((c, i) => { if (!(c.unseen && !used.has(i))) { map[i] = cols.length; cols.push(c); } });
+    b.tubes = b.tubes.map(t => t.map(c => c < 0 ? c : map[c]));
+    b.colors = cols;
+  }
+  const A = analyse(b);
+  const missingSum = A.missing.reduce((a, m) => a + Math.max(0, m), 0);
+  const extra = A.hidden.length - missingSum;
+  if (extra > 0 && extra % b.capacity === 0) {
+    const n = extra / b.capacity;
+    for (let i = 0; i < n; i++) b.colors.push({ name: n > 1 ? `new colour ${'ABCDEFGH'[i]}` : 'new colour', hex: UNSEEN_SHADES[i % UNSEEN_SHADES.length], unseen: true });
+  }
+  return b;
+}
+function rowOf(b, t) { let i = 0; for (let r = 0; r < b.rows.length; r++) { i += b.rows[r]; if (t < i) return r; } return b.rows.length - 1; }
+
+const S = { board: null, plan: null, idx: 0, history: [], editing: false, imageBlob: null, imageUrl: null, planning: false, seq: 0 };
+
+// ---------- worker ----------
+let worker = null, workerUrl = null;
+function makeWorker() {
+  if (!workerUrl) return null;
+  try { return new Worker(workerUrl); } catch (e) { return null; }
+}
+try {
+  const src = SOLVER_SRC + `\nonmessage = e => { const { id, board, opts } = e.data; try { const r = plan(board, Object.assign({}, opts, { progress: p => postMessage({ id, progress: p }) })); postMessage({ id, result: r }); } catch (err) { postMessage({ id, error: String(err && err.message || err) }); } };`;
+  workerUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  worker = makeWorker();
+} catch (e) { worker = null; }
+
+function runPlan(board, opts) {
+  return new Promise((resolve, reject) => {
+    if (!worker) { setTimeout(() => { try { resolve(plan(board, opts)); } catch (e) { reject(e); } }, 20); return; }
+    const id = ++S.seq;
+    const w = worker;
+    const fallback = () => { worker = null; w.removeEventListener('message', on); w.removeEventListener('error', fallback); setTimeout(() => { try { resolve(plan(board, opts)); } catch (err) { reject(err); } }, 20); };
+    w.addEventListener('error', fallback);
+    const on = e => {
+      if (e.data.id !== id) return;
+      if (e.data.progress) { const p = e.data.progress; setStatus('busy', t(p.phase === 'proof' ? 'st.proof' : p.phase === 'deep' ? 'st.deep' : p.phase === 'solving' ? 'st.testing' : 'st.checking', { done: p.done, total: p.total }) + (p.ms != null ? ` <span class="chip">${t('sec', { s: Math.round(p.ms / 1000) })}</span>` : '')); return; }
+      w.removeEventListener('message', on); w.removeEventListener('error', fallback);
+      e.data.error ? reject(new Error(e.data.error)) : resolve(e.data.result);
+    };
+    w.addEventListener('message', on);
+    w.postMessage({ id, board: { capacity: board.capacity, colors: board.colors, tubes: board.tubes }, opts });
+  });
+}
+
+// ---------- status ----------
+let statusFn = null;
+function setStatus(kind, html) {
+  const el = $('status');
+  if (!kind) { el.hidden = true; statusFn = null; return; }
+  statusFn = typeof html === 'function' ? [kind, html] : null;
+  el.hidden = false; el.className = 'status ' + kind; $('status-text').innerHTML = typeof html === 'function' ? html() : html;
+}
+// the list of reasons a board doesn't add up, in the current language
+function problemList(b) {
+  const A = analyse(b), K = b.capacity, out = [];
+  A.missing.forEach((m, c) => { if (m < 0) out.push(t('prob.tooMany', { c: colourLabel(b.colors[c].name), n: A.count[c], k: K })); });
+  const totalMissing = A.missing.reduce((a, x) => a + Math.max(0, x), 0);
+  if (totalMissing !== A.hidden.length) out.push(t('prob.count', { h: A.hidden.length, m: totalMissing }));
+  b.tubes.forEach((tb, i) => { if (tb.length > K) out.push(t('prob.over', { t: i + 1, n: tb.length, k: K })); });
+  b.tubes.forEach((tb, i) => { if (tb.length && tb[tb.length - 1] < 0) out.push(t('prob.top', { t: i + 1 })); });
+  return out;
+}
+const probHTML = b => `<ul>${problemList(b).map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const colorOf = c => S.board.colors[c] ? S.board.colors[c].hex : '#888';
+const rawName = c => S.board.colors[c] ? S.board.colors[c].name : '?';
+const nameOf = c => colourLabel(rawName(c));
+const sw = c => `<span class="sw" style="background:${colorOf(c)}"></span>`;
+
+// ---------- persistence (light convenience only) ----------
+function save() {
+  try { localStorage.setItem('wss-board', JSON.stringify(S.board)); } catch (e) {}
+  try { localStorage.setItem('wss-start', JSON.stringify({ b: S.startBoard || null, r: S.revealed || {}, m: S.moves || 0 })); } catch (e) {}
+  updateRestartBtn();
+}
+// ---------- start over ----------
+// The board as read from the screenshot is kept. Every "?" uncovered later is remembered by its place in
+// that starting board (a hidden layer never moves before it is uncovered, so its place is stable).
+function setStart(board) { S.startBoard = JSON.parse(JSON.stringify(board)); S.revealed = {}; S.moves = 0; }
+function updateRestartBtn() {
+  const b = $('btn-restart'); if (!b) return;
+  b.textContent = '↺ ' + t('btn.restart');
+  b.hidden = !(S.startBoard && (S.moves > 0 || Object.keys(S.revealed || {}).length));
+}
+function noteReveal(tb, k, c) {
+  if (!S.startBoard || !S.startBoard.tubes[tb] || S.startBoard.tubes[tb][k] !== -1) return;   // only cells hidden at the start
+  if (c < 0) delete S.revealed[tb + ',' + k]; else S.revealed[tb + ',' + k] = c;
+}
+function startOver(keep) {
+  snapshot();
+  const b = JSON.parse(JSON.stringify(S.startBoard));
+  // colours may have been added or renamed while playing (new colours): use the current list
+  b.colors = JSON.parse(JSON.stringify(S.board.colors));
+  if (keep) Object.entries(S.revealed).forEach(([key, c]) => { const [tb, k] = key.split(',').map(Number); if (b.tubes[tb] && b.tubes[tb][k] === -1) b.tubes[tb][k] = c; });
+  S.board = b; S.moves = 0; S.idx = 0; S.plan = null;
+  if (!keep) S.revealed = {};
+  S.why = () => t('why.restart');
+  save(); replan();
+}
+function askStartOver() {
+  const n = Object.keys(S.revealed || {}).length;
+  if (!n) { startOver(false); return; }
+  openSheet({
+    title: t('sh.restartTitle'),
+    text: t('sh.restartText', { n }),
+    options: [],
+    actions: [{ label: t('sh.restartHide'), fn: () => startOver(false) }, { label: t('sh.restartKeep'), fn: () => startOver(true) }],
+  });
+}
+function load() { try { const b = JSON.parse(localStorage.getItem('wss-board')); if (b && b.tubes && b.colors) return b; } catch (e) {} return null; }
+
+// ---------- board rendering ----------
+function guessFor(t, k) {
+  if (!S.plan || !S.plan.guesses) return null;
+  const g = S.plan.guesses.find(g => g.tube === t && g.index === k);
+  return g && g.options[0] ? g : null;
+}
+function renderBoard() {
+  const b = S.board, rack = $('rack');
+  rack.innerHTML = '';
+  if (!b) return;
+  rack.classList.toggle('editing', S.editing);
+  const mv = currentMove();
+  const A = analyse(b);
+  fixRows(b);
+  // size tubes so the widest row fits on one line, like in the game
+  const maxRow = Math.max(1, ...b.rows);
+  const avail = Math.max(200, rack.clientWidth || 600) - 8;
+  const gap = Math.max(6, Math.min(22, Math.floor(avail / maxRow * 0.25)));
+  const w = Math.max(20, Math.min(56, Math.floor((avail - gap * (maxRow - 1)) / maxRow)));
+  rack.style.setProperty('--tube-w', w + 'px');
+  rack.style.setProperty('--cell-h', Math.max(16, Math.round(w * 0.72)) + 'px');
+  rack.style.setProperty('--gap', gap + 'px');
+  const rowEls = b.rows.map(() => { const r = document.createElement('div'); r.className = 'rrow'; rack.appendChild(r); return r; });
+  b.tubes.forEach((tb, i) => {
+    const el = document.createElement('div');
+    el.className = 'tube';
+    if (mv && mv.from === i) el.classList.add('src');
+    if (mv && mv.to === i) el.classList.add('dst');
+    if (tb.length === b.capacity && tb.every(c => c >= 0 && c === tb[0])) el.classList.add('done');
+    let html = '';
+    if (mv && mv.from === i) html += `<span class="tag">${t('tag.from')}</span>`;
+    if (mv && mv.to === i) html += `<span class="tag">${t('tag.to')}</span>`;
+    html += '<div class="glass">';
+    for (let k = 0; k < b.capacity; k++) {
+      const c = tb[k];
+      if (k >= tb.length) { html += `<div class="cell slot" data-t="${i}" data-k="${k}"></div>`; continue; }
+      if (c < 0) {
+        const g = guessFor(i, k);
+        const clear = g && (g.options.length === 1 || g.options[0].p - g.options[1].p >= 0.05);
+        const dot = clear ? `<span class="guess" style="background:${colorOf(g.options[0].color)}"></span>` : '';
+        html += `<div class="cell hid" data-t="${i}" data-k="${k}" tabindex="0" aria-label="${t('aria.hidden')}${g ? esc(t('aria.likely', { c: nameOf(g.options[0].color) })) : ''}">?${dot}</div>`;
+      } else {
+        html += `<div class="cell" data-t="${i}" data-k="${k}" style="background:${colorOf(c)}" title="${esc(nameOf(c))}"></div>`;
+      }
+    }
+    html += `</div><span class="num">${i + 1}</span>`;
+    el.innerHTML = html;
+    rowEls[rowOf(b, i)].appendChild(el);
+  });
+  // chips
+  const hiddenN = A.hidden.length;
+  $('chips').innerHTML = [
+    b.label ? `<span class="chip">${esc(b.label)}</span>` : '',
+    `<span class="chip">${t('chip.tubes', { n: `<b>${b.tubes.length}</b>` })}</span>`,
+    `<span class="chip">${t('chip.colours', { n: `<b>${b.colors.length}</b>` })}${b.colors.some(c => c.unseen) ? t('chip.unseen', { n: b.colors.filter(c => c.unseen).length }) : ''}</span>`,
+    `<span class="chip">${t('chip.per', { n: `<b>${b.capacity}</b>` })}</span>`,
+    `<span class="chip">${t('chip.hidden', { n: `<b>${hiddenN}</b>` })}</span>`,
+  ].join('');
+  // legend: what can still be hidden
+  const parts = A.missing.map((m, c) => m > 0 && !b.colors[c].unseen ? `<span class="chip">${sw(c)} ${esc(nameOf(c))} ×${m}</span>` : '').filter(Boolean);
+  const unseenN = b.colors.filter(c => c.unseen).length;
+  if (unseenN) parts.push(`<span class="chip">${t('legend.unseen', { n: unseenN, m: unseenN * b.capacity })}</span>`);
+  $('legend').innerHTML = hiddenN ? `<span>${t('legend.behind')}</span> ${parts.join(' ')} <span>${t('legend.hint')}</span>` : `<span>${t('legend.tap')}</span>`;
+  $('cap-val').textContent = b.capacity;
+}
+
+// ---------- plan rendering ----------
+function currentMove() { return S.plan && S.plan.step ? S.plan.step[S.idx] : null; }
+function moveLine(m, i, showGuess, state) {
+  let rv = '';
+  if (m.reveal) rv = `<span class="rv">${esc(showGuess && m.reveal.color >= 0 ? t('rv.revealsGuess', { t: m.reveal.tube + 1, c: nameOf(m.reveal.color) }) : t('rv.reveals', { t: m.reveal.tube + 1 }))}</span>`;
+  return `<li class="${state || ''}"><span class="n">${state === 'past' ? '✓' : i + 1}</span>${sw(m.color)}` +
+    `<span class="mv"><span class="tn a">${m.from + 1}</span><span class="ar">→</span><span class="tn b">${m.to + 1}</span>${m.amount > 1 ? `<span class="amt">×${m.amount}</span>` : ''}</span>${rv}</li>`;
+}
+function renderPlan() {
+  const p = S.plan, box = $('plan');
+  $('dock').hidden = true;
+  if (!S.board || !hasLayers(S.board)) { box.innerHTML = `<p class="empty">${t('plan.empty')}</p>`; return; }
+  if (S.planning) { box.innerHTML = `<p class="empty">${t('st.working')}</p>`; return; }
+  if (!p) { box.innerHTML = `<p class="empty">${t('plan.none')}</p>`; return; }
+  if (!p.ok) {
+    box.innerHTML = `<div class="status warn"><span class="dot"></span><div>${t('plan.notAdd')}${probHTML(S.board)}${t('plan.notAddFix')}</div></div>`;
+    return;
+  }
+  if (isSolved()) { box.innerHTML = `<div class="status ok"><span class="dot"></span><div>${t('plan.solved')}</div></div>`; return; }
+  if (!p.solvable) {
+    const fmt = n => { try { return Number(n).toLocaleString(LANG === 'zh' ? 'zh-CN' : LANG); } catch (e) { return String(n); } };
+    const pr = p.proof;
+    const verdict = pr && pr.proven ? t(p.hiddenCount ? 'plan.deadProved' : 'plan.deadProvedKnown', { n: p.tested, pos: fmt(pr.positions), b: pr.best, c: pr.colours })
+      : (p.hiddenCount && !p.exact ? t('plan.nosolHidden', { n: p.tested }) + ' ' : '') + t('plan.unsure');
+    const extra = p.withExtra ? (p.extraGuaranteed ? t('plan.extraGuaranteed') : p.extraRate != null ? t('plan.extraRate', { p: Math.round(p.extraRate * 100) }) : t('plan.extra')) : t('plan.extraNone') + t('plan.check');
+    box.innerHTML = `<div class="status bad"><span class="dot"></span><div>${verdict}${extra}</div></div>` +
+      (p.withExtra ? `<button class="btn primary big" id="btn-added" type="button" style="width:100%">+ ${t('btn.addedTube')}</button>` : '');
+    const ba = $('btn-added'); if (ba) ba.onclick = () => $('btn-addtube').click();
+    return;
+  }
+  const m = currentMove();
+  let html = '';
+  if (m) {
+    const last = S.idx === p.step.length - 1;
+    const pct = Math.round(100 * S.idx / p.step.length);
+    html += `<div class="now">
+      <div class="now-top"><span class="count">${t('now.count', { i: S.idx + 1, n: p.step.length })}</span><span class="pills">${p.guaranteed ? `<span class="pill good">✓ ${t('pill.guaranteed')}</span>` : ''}${p.hiddenCount ? `<span class="pill">${t('now.untilHidden')}</span>` : ''}</span></div>
+      <div class="pour">
+        <div class="tb a"><small>${t('tag.from')}</small><b>${m.from + 1}</b></div>
+        <div class="flow"><span class="liq" style="--liq:${colorOf(m.color)}"></span><span class="lbl">${esc(nameOf(m.color))}${m.amount > 1 ? ` <b>×${m.amount}</b>` : ''}</span></div>
+        <div class="tb b"><small>${t('tag.to')}</small><b>${m.to + 1}</b></div>
+      </div>
+      ${m.reveal ? `<div class="note">${t('now.reveal', { t: m.reveal.tube + 1 })}</div>` : ''}
+      <div class="actions">
+        <button class="btn primary big" id="btn-done" type="button">✓ ${t(last && !m.reveal ? 'btn.done' : 'btn.doneNext')}</button>
+        <button class="btn ghost" id="btn-undo" type="button" ${S.history.length ? '' : 'disabled'}>↶ ${t('btn.undo')}</button>
+      </div>
+      <div class="prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    </div>`;
+  }
+  html += `<div class="mlist"><div class="mhead"><span>${t('list.label')}</span><span>${t('list.done', { d: S.idx, n: p.step.length })}</span></div>` +
+    `<ol class="moves" id="step-list">${p.step.map((mv, i) => moveLine(mv, i, false, i < S.idx ? 'past' : i === S.idx ? 'cur' : '')).join('')}</ol></div>`;
+  if (p.hiddenCount && p.full) {
+    html += `<details><summary>${t('full.summary', { n: p.full.length })}</summary><ol class="moves full">${p.full.map((mv, i) => moveLine(mv, i, true, '')).join('')}</ol></details>`;
+  }
+  const route = p.full || p.step;
+  if (route && route.length && S.planBoard) {
+    html += `<details id="boards-details"${S.boardsOpen ? ' open' : ''}><summary>${t('boards.summary', { n: route.length })}</summary><div class="bkey"><span><b class="up">↑</b> ${t('boards.from')}</span><span><b class="dn">↓</b> ${t('boards.into')}</span><span>${t('boards.result')}</span>${p.hiddenCount ? `<span><span class="mc g" style="display:inline-block;width:13px;background:#4b3fcf;vertical-align:-1px"></span> ${t('boards.dotted')}</span>` : ''}</div><div class="blist" id="boards-list"></div></details>`;
+  }
+  box.innerHTML = html;
+  // keep the current move in view inside the list
+  const sl = $('step-list'), cur = sl && sl.querySelector('li.cur');
+  if (cur) sl.scrollTop = Math.max(0, cur.offsetTop - sl.offsetTop - 40);
+  const bd = $('boards-details');
+  if (bd) {
+    const fill = () => { if (bd.open && !$('boards-list').childElementCount) { $('boards-list').innerHTML = routeBoards(); const c = $('boards-list').querySelector('.bline.cur'); if (c) $('boards-list').scrollTop = c.offsetTop - $('boards-list').offsetTop - 8; } };
+    bd.addEventListener('toggle', () => { S.boardsOpen = bd.open; fill(); });
+    fill();
+  }
+  const dock = $('dock');
+  if (m) {
+    dock.hidden = false;
+    dock.innerHTML = `<div class="say">${sw(m.color)}${m.amount > 1 ? ' ×' + m.amount : ''} <span class="t a">${m.from + 1}</span> → <span class="t b">${m.to + 1}</span></div><button class="btn ghost" type="button" id="dock-undo" ${S.history.length ? '' : 'disabled'}>↶</button><button class="btn primary" type="button" id="dock-done">✓ ${t('btn.done')}</button>`;
+    $('dock-done').onclick = doneMove; $('dock-undo').onclick = undo;
+  } else dock.hidden = true;
+  const d = $('btn-done'); if (d) d.onclick = doneMove;
+  const u = $('btn-undo'); if (u) u.onclick = undo;
+}
+// ---------- board after every move ----------
+// Replays the route from the board the plan started from. Hidden layers stay "?" until a move
+// uncovers them; then the plan's guess is shown in its real colour with a dotted outline.
+function pourSim(tubes, m, K) {
+  const t = tubes.map(x => x.slice());
+  const s = t[m.from], d = t[m.to];
+  const top = s[s.length - 1];
+  if (!top || top.c < 0) return t;
+  let run = 0; while (run < s.length && s[s.length - 1 - run].c === top.c) run++;
+  const amt = Math.min(run, K - d.length);
+  for (let i = 0; i < amt; i++) d.push(s.pop());
+  if (s.length && s[s.length - 1].c < 0) {
+    const g = m.reveal && m.reveal.color >= 0 ? m.reveal.color : -1;
+    s[s.length - 1] = g >= 0 ? { c: g, g: true } : { c: -1, g: false };
+  }
+  return t;
+}
+function miniBoard(tubes, rows, K, from, to, rev) {
+  let html = '<div class="mini">', i = 0;
+  rows.forEach(n => {
+    html += '<div class="mrow">';
+    for (let j = 0; j < n && i < tubes.length; j++, i++) {
+      const cls = i === from ? ' src' : i === to ? ' dst' : i === rev ? ' rev' : '';
+      const mk = i === from ? '<span class="mk up">↑</span>' : i === to ? '<span class="mk dn">↓</span>' : '<span class="mk"></span>';
+      let cells = '';
+      tubes[i].forEach(x => {
+        cells += x.c < 0 ? '<span class="mc h">?</span>' : `<span class="mc${x.g ? ' g' : ''}" style="background:${colorOf(x.c)}"></span>`;
+      });
+      html += `<div class="mt${cls}">${mk}<div class="mg" style="height:${K * 8 + 4}px">${cells}</div><span class="mn">${i + 1}</span></div>`;
+    }
+    html += '</div>';
+  });
+  return html + '</div>';
+}
+function routeBoards() {
+  const p = S.plan, b = S.planBoard;
+  const route = p && (p.full || p.step);
+  if (!route || !b) return '';
+  const K = b.capacity, rows = b.rows && b.rows.length ? b.rows : [b.tubes.length];
+  let cur = b.tubes.map(t => t.map(c => ({ c, g: false })));
+  let html = '';
+  route.forEach((m, i) => {
+    const after = pourSim(cur, m, K);
+    const state = i < S.idx ? ' past' : i === S.idx ? ' cur' : '';
+    const rv = m.reveal ? ` <span class="rv">${esc(t('boards.uncovers', { t: m.reveal.tube + 1 }))}${m.reveal.color >= 0 ? esc(t('boards.guess', { c: nameOf(m.reveal.color), x: S.board.colors[m.reveal.color] && S.board.colors[m.reveal.color].unseen ? t('boards.notOnScreen') : '' })) : ''}</span>` : '';
+    html += `<div class="bline${state}"><div class="bhead"><span class="n">${i + 1}</span>${sw(m.color)} ${esc(nameOf(m.color))}${m.amount > 1 ? ' ×' + m.amount : ''} · ${m.from + 1} → ${m.to + 1}${rv}</div>` +
+      `<div class="bpair">${miniBoard(cur, rows, K, m.from, m.to, -1)}<span class="barrow" aria-label="result">→</span>${miniBoard(after, rows, K, -1, -1, m.reveal ? m.reveal.tube : -1)}</div></div>`;
+    cur = after;
+  });
+  return html;
+}
+function isSolved() { return S.board && S.board.tubes.every(t => !t.length || (t.length === S.board.capacity && t.every(c => c >= 0 && c === t[0]))); }
+function render() { renderBoard(); renderPlan(); }
+
+// ---------- planning ----------
+// Only the newest planning request may update the screen; an older one still running is stopped.
+let planToken = 0, planBusy = false;
+const hasLayers = b => b && b.tubes.some(t => t.length);
+async function replan() {
+  if (!S.board) return;
+  if (!hasLayers(S.board)) { planToken++; S.plan = null; S.planning = false; render(); return; }
+  const token = ++planToken;
+  normalizeColours(S.board); fixRows(S.board);
+  const startBoard = JSON.parse(JSON.stringify(S.board));
+  if (planBusy && worker) { worker.terminate(); worker = makeWorker(); }
+  planBusy = true;
+  normalizeColours(S.board);
+  S.planning = true; S.plan = null; S.idx = 0; render();
+  setStatus('busy', t('st.working'));
+  try {
+    const A = analyse(S.board);
+    let p = await runPlan(S.board, {});
+    if (p.ok && !p.solvable && !isSolved()) {
+      const p2 = await runPlan(S.board, { extraEmpty: 1 });
+      p.withExtra = !!(p2.ok && p2.solvable);
+      p.extraGuaranteed = !!p2.guaranteed;
+      p.extraRate = p2.robustness;
+    }
+    if (token !== planToken) return;
+    S.plan = p; S.planBoard = startBoard;
+    const why = S.why; S.why = null;
+    if (!p.ok) setStatus('warn', () => t('st.problem'));
+    else if (!p.solvable) setStatus('bad', () => t(p.proof && p.proof.proven ? 'st.dead' : 'st.unsure'));
+    else setStatus('ok', () => (why ? t('st.why', { why: esc(typeof why === 'function' ? why() : why) }) : '') + (!A.hidden.length ? t('st.full') : p.guaranteed ? t('st.guaranteed', { n: p.tested }) : p.exact ? t('st.exactSome', { n: p.tested, w: p.wins }) : p.legacyRate != null ? t('st.tested', { n: p.tested }) : t('st.sampled', { n: p.checked, w: p.wins })));
+  } catch (e) {
+    if (token !== planToken) return;
+    S.plan = null; setStatus('bad', t('st.failed', { e: esc(e.message) }));
+  }
+  planBusy = false;
+  S.planning = false; render();
+}
+
+// ---------- playing moves ----------
+function snapshot() { S.history.push(JSON.stringify({ board: S.board, plan: S.plan, idx: S.idx, planBoard: S.planBoard, moves: S.moves, revealed: S.revealed })); if (S.history.length > 200) S.history.shift(); }
+function undo() {
+  const h = S.history.pop(); if (!h) return;
+  const o = JSON.parse(h); S.board = o.board; S.plan = o.plan; S.idx = o.idx; S.planBoard = o.planBoard; if (o.moves !== undefined) { S.moves = o.moves; S.revealed = o.revealed || {}; } save(); render();
+}
+function pour(board, from, to) {
+  const s = board.tubes[from], d = board.tubes[to], K = board.capacity;
+  const c = s[s.length - 1]; if (c === undefined || c < 0) return -1;
+  let run = 0; while (run < s.length && s[s.length - 1 - run] === c) run++;
+  const amt = Math.min(run, K - d.length);
+  for (let i = 0; i < amt; i++) d.push(s.pop());
+  return s.length && s[s.length - 1] < 0 ? from : -1; // tube with a newly uncovered hidden layer
+}
+function doneMove() {
+  const m = currentMove(); if (!m) return;
+  snapshot();
+  S.moves = (S.moves || 0) + 1;
+  const revealed = pour(S.board, m.from, m.to);
+  save();
+  if (revealed >= 0) { askReveal(revealed); return; }
+  S.idx++;
+  if (S.idx >= S.plan.step.length) { replan(); return; }
+  render();
+}
+function choicesFor(t, k) {
+  const A = analyse(S.board);
+  const g = S.plan && S.plan.guesses ? S.plan.guesses.find(g => g.tube === t && g.index === k) : null;
+  const p = c => g ? (g.options.find(o => o.color === c) || { p: 0 }).p : 0;
+  const cur = S.board.tubes[t][k];
+  const list = []; let unseen = null;
+  A.missing.forEach((m, c) => {
+    const left = m + (cur === c ? 1 : 0);
+    if (left <= 0) return;
+    if (S.board.colors[c].unseen) { if (!unseen) unseen = { color: c, newColour: true, p: 0, left: 0 }; unseen.p += p(c); unseen.left += left; return; }
+    list.push({ color: c, p: p(c), left });
+  });
+  if (unseen) list.push(unseen);
+  list.sort((a, b) => b.p - a.p);
+  return { list, hasGuess: !!g };
+}
+function optionView(o, hasGuess) {
+  return { color: o.color, newColour: !!o.newColour, label: o.newColour ? t('sh.notSeen') : nameOf(o.color), sub: hasGuess ? t('sh.likely', { p: Math.round(o.p * 100) }) : t('sh.left', { n: o.left }) };
+}
+function nameNewColour(idx, done) {
+  const taken = new Set(S.board.colors.filter(c => !c.unseen).map(c => c.name));
+  openSheet({
+    title: t('sh.newWhich'),
+    text: t('sh.newText'),
+    options: PRESETS.filter(p => !taken.has(p[0])).map(p => ({ color: idx, hex: p[1], label: colourLabel(p[0]), preset: p })),
+    onPick: (c, o) => { S.board.colors[idx] = { name: o.preset[0], hex: o.preset[1] }; done(); },
+  });
+}
+function askReveal(tb) {
+  const k = S.board.tubes[tb].length - 1;
+  const { list, hasGuess } = choicesFor(tb, k);
+  render();
+  const finish = c => { S.board.tubes[tb][k] = c; noteReveal(tb, k, c); S.why = () => t('why.uncovered', { t: tb + 1, c: nameOf(c) }); save(); replan(); };
+  if (list.length === 1 && !list[0].newColour) { finish(list[0].color); return; }
+  openSheet({
+    title: t('sh.uncTitle', { t: tb + 1 }),
+    text: t('sh.uncText'),
+    options: list.map(o => optionView(o, hasGuess)),
+    onPick: (c, o) => o.newColour ? nameNewColour(c, () => finish(c)) : finish(c),
+    actions: [{ label: t('sh.uploadInstead'), fn: () => $('file').click() }, { label: t('sh.undoMove'), fn: undo }],
+  });
+}
+
+// ---------- sheet ----------
+function openSheet({ title, text, options, onPick, actions = [], allowHidden = false, allowRemove = false }) {
+  $('sheet-title').textContent = title; $('sheet-text').textContent = text || '';
+  const box = $('sheet-swatches'); box.innerHTML = '';
+  options.forEach(o => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch';
+    if (o.newColour) b.classList.add('hidq');
+    b.innerHTML = `<span class="c" style="background:${o.newColour ? '#0b1013' : (o.hex || colorOf(o.color))}">${o.newColour ? '+' : ''}</span><span>${esc(o.label)}</span>${o.sub ? `<span class="p">${esc(o.sub)}</span>` : ''}`;
+    b.onclick = () => { closeSheet(); onPick(o.color, o); };
+    box.appendChild(b);
+  });
+  if (allowHidden) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch hidq';
+    b.innerHTML = `<span class="c">?</span><span>${t('sh.hidden')}</span>`;
+    b.onclick = () => { closeSheet(); onPick(-1); }; box.appendChild(b);
+  }
+  if (allowRemove) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch';
+    b.innerHTML = `<span class="c" style="background:transparent;box-shadow:inset 0 0 0 1px var(--line)"></span><span>${t('sh.remove')}</span>`;
+    b.onclick = () => { closeSheet(); onPick('remove'); }; box.appendChild(b);
+  }
+  const act = $('sheet-actions'); act.innerHTML = '';
+  actions.concat([{ label: t('sh.cancel'), fn: () => {} }]).forEach(a => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = a.label;
+    b.onclick = () => { closeSheet(); a.fn(); }; act.appendChild(b);
+  });
+  $('sheet-bg').hidden = false;
+  const first = box.querySelector('button'); if (first) first.focus();
+}
+function closeSheet() { $('sheet-bg').hidden = true; }
+$('sheet-bg').addEventListener('click', e => { if (e.target === $('sheet-bg')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+// ---------- editing ----------
+let editTimer = null;
+function editedSoon() { if (S.startBoard && !S.moves) { const r = S.revealed; setStart(S.board); S.revealed = r || {}; } S.why = () => t('why.changed'); save(); renderBoard(); clearTimeout(editTimer); editTimer = setTimeout(replan, 600); }
+$('btn-edit').onclick = () => {
+  S.editing = !S.editing;
+  $('btn-edit').classList.toggle('on', S.editing);
+  $('btn-edit').textContent = t(S.editing ? 'doneEditing' : 'editTubes');
+  $('edit-extra').hidden = !S.editing;
+  renderBoard();
+  if (!S.editing) replan();
+};
+function deleteTube(t) {
+  fixRows(S.board);
+  const r = rowOf(S.board, t);
+  S.board.rows[r]--; S.board.rows = S.board.rows.filter(x => x > 0);
+  S.board.tubes.splice(t, 1);
+}
+// colours on the board, then common colours you can add with one tap
+function colourOptions() {
+  const out = S.board.colors.map((c, i) => ({ color: i, label: colourLabel(c.name), raw: c.name, unseen: c.unseen })).filter(o => !o.unseen);
+  const taken = new Set(out.map(o => o.raw));
+  PRESETS.filter(p => !taken.has(p[0])).forEach(p => out.push({ color: -2, hex: p[1], label: colourLabel(p[0]), preset: p, sub: t('sh.new') }));
+  return out;
+}
+function resolveColour(c, o) {
+  if (o && o.preset) { S.board.colors.push({ name: o.preset[0], hex: o.preset[1] }); return S.board.colors.length - 1; }
+  return c;
+}
+function pickForCell(tb, k, showAll) {
+  const tube = S.board.tubes[tb], cur = tube[k];
+  const all = colourOptions();
+  const setTo = c => { snapshot(); if (c === 'remove') tube.splice(k, 1); else { if (cur < 0 || (S.startBoard && S.startBoard.tubes[tb] && S.startBoard.tubes[tb][k] === -1)) noteReveal(tb, k, c); tube[k] = c; } editedSoon(); };
+  if (cur < 0 && !showAll) {
+    const { list, hasGuess } = choicesFor(tb, k);
+    openSheet({
+      title: t('sh.hidTitle', { t: tb + 1 }),
+      text: t('sh.hidText'),
+      options: list.map(o => optionView(o, hasGuess)),
+      onPick: (c, o) => o.newColour ? nameNewColour(c, () => setTo(c)) : setTo(c),
+      actions: [{ label: t('sh.showAll'), fn: () => pickForCell(tb, k, true) }],
+    });
+  } else {
+    openSheet({ title: t('sh.layerTitle', { t: tb + 1, k: tube.length - k }), text: t('sh.layerText'), options: all, allowHidden: cur >= 0 || showAll, allowRemove: true, onPick: (c, o) => setTo(c === 'remove' || c === -1 ? c : resolveColour(c, o)) });
+  }
+}
+$('rack').addEventListener('click', e => {
+  if (!S.board) return;
+  const cell = e.target.closest('.cell'); if (!cell) return;
+  hideTip();
+  const tb = +cell.dataset.t, k = +cell.dataset.k, tube = S.board.tubes[tb];
+  if (k >= tube.length) {
+    const all = colourOptions();
+    openSheet({ title: t('sh.addTitle', { t: tb + 1 }), options: all, allowHidden: true,
+      onPick: (c, o) => { snapshot(); tube.push(c === -1 ? -1 : resolveColour(c, o)); editedSoon(); },
+      actions: [{ label: t('sh.deleteTube'), fn: () => { snapshot(); deleteTube(tb); editedSoon(); } }] });
+    return;
+  }
+  pickForCell(tb, k, false);
+});
+$('rack').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('cell')) { e.preventDefault(); e.target.click(); }
+});
+
+// ---------- hover card with the guesses for a "?" ----------
+const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);
+function hideTip() { tip.hidden = true; }
+function showTip(cell) {
+  const tb = +cell.dataset.t, k = +cell.dataset.k;
+  const { list: opts, hasGuess } = choicesFor(tb, k);
+  if (!opts.length) return;
+  tip.innerHTML = `<div class="h">${t('tip.head', { t: tb + 1 })}</div>` +
+    opts.slice(0, 5).map((o, i) => `<div class="o${i === 0 && hasGuess ? ' top' : ''}">${sw(o.color)}<span>${esc(o.newColour ? t('tip.notSeen') : nameOf(o.color))}</span><span class="pc">${hasGuess ? Math.round(o.p * 100) + '%' : esc(t('sh.left', { n: o.left }))}</span></div>`).join('') +
+    (opts.length > 5 ? `<div class="f">${t('tip.more', { n: opts.length - 5 })}</div>` : '') +
+    `<div class="f">${hasGuess && opts.length > 1 && opts.every(o => Math.abs(o.p - opts[0].p) < 1e-9) ? t('tip.equal') : t(hasGuess ? (S.plan && S.plan.winnable ? 'tip.guessW' : 'tip.guess') : 'tip.possible')} ${t('tip.click')}</div>`;
+  tip.hidden = false;
+  const r = cell.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  let x = Math.min(window.innerWidth - tw - 8, Math.max(8, r.left + r.width / 2 - tw / 2));
+  let y = r.bottom + 8; if (y + th > window.innerHeight - 8) y = r.top - th - 8;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+$('rack').addEventListener('mouseover', e => { if (!canHover) return; const c = e.target.closest('.cell.hid'); if (c) showTip(c); });
+$('rack').addEventListener('mouseout', e => { const c = e.target.closest('.cell.hid'); if (c && !c.contains(e.relatedTarget)) hideTip(); });
+$('rack').addEventListener('focusin', e => { if (e.target.classList.contains('hid')) showTip(e.target); });
+$('rack').addEventListener('focusout', hideTip);
+window.addEventListener('scroll', hideTip, { passive: true });
+let rsz = null; window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(renderBoard, 120); });
+$('cap-minus').onclick = () => { if (S.board && S.board.capacity > 2) { snapshot(); S.board.capacity--; editedSoon(); } };
+$('cap-plus').onclick = () => { if (S.board && S.board.capacity < 8) { snapshot(); S.board.capacity++; editedSoon(); } };
+$('btn-addcolor').onclick = () => {
+  if (!S.board) return;
+  const name = $('new-name').value.trim() || t('colourN', { n: S.board.colors.length + 1 });
+  S.board.colors.push({ name, hex: $('new-hex').value }); $('new-name').value = ''; editedSoon();
+};
+$('btn-addtube').onclick = () => {
+  if (!S.board) return; snapshot(); fixRows(S.board);
+  const r = S.board.rows; if (r[r.length - 1] >= 7) r.push(1); else r[r.length - 1]++;
+  S.board.tubes.push([]); save(); replan();
+};
+
+// ---------- screenshot reading (Claude vision) ----------
+let samplerP = null;
+function updateClaudeBtn() { $('btn-reread').hidden = !(S.claude && S.imageBlob); }
+function getSampler() {
+  if (!samplerP) samplerP = (window.claude && window.claude.use) ? window.claude.use('sample').catch(() => null) : Promise.resolve(null);
+  return samplerP;
+}
+// ---------- opening an image: several routes, so phones, sandboxed pages and odd formats all work ----------
+const HEIC_URL = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
+function loadImg(src) {
+  return new Promise((res, rej) => {
+    const i = new Image();
+    const timer = setTimeout(() => rej(new Error('timed out')), 20000);
+    i.onload = () => { clearTimeout(timer); res(i); };
+    i.onerror = () => { clearTimeout(timer); rej(new Error('the browser could not decode it')); };
+    i.src = src;
+  });
+}
+function readAsDataURL(blob) {
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error || new Error('read failed')); fr.readAsDataURL(blob); });
+}
+function loadScript(src) {
+  return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = () => rej(new Error('could not load the HEIC converter (needs internet)')); document.head.appendChild(el); });
+}
+async function looksHeic(file) {
+  if (/hei[cf]/i.test(file.type || '') || /\.(heic|heif)$/i.test(file.name || '')) return true;
+  try { const head = new Uint8Array(await file.slice(0, 16).arrayBuffer()); const tag = String.fromCharCode(...head.slice(4, 12)); return /^ftyp(heic|heix|hevc|hevx|mif1|msf1)/.test(tag); } catch (e) { return false; }
+}
+// Draw any decoded image into a canvas no bigger than MAX px on its long side, and read its pixels.
+function toCanvas(src, w, h) {
+  const MAX = 2400;
+  if (!w || !h) throw new Error('image has no size');
+  const k = Math.min(1, MAX / Math.max(w, h));
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);   // transparent PNGs: flatten on black
+  ctx.drawImage(src, 0, 0, cv.width, cv.height);
+  const data = ctx.getImageData(0, 0, cv.width, cv.height);           // throws if the browser blocks pixel access
+  return { cv, data };
+}
+async function decodeImage(file, depth = 0) {
+  const tried = [];
+  // 1) straight from the file's bytes: no links involved, works in sandboxed pages
+  if (window.createImageBitmap) {
+    try { const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); try { return toCanvas(bmp, bmp.width, bmp.height); } finally { bmp.close && bmp.close(); } }
+    catch (e) { tried.push('direct: ' + (e.message || e.name)); }
+  }
+  // 2) as a data: link in an <img>
+  try { const img = await loadImg(await readAsDataURL(file)); return toCanvas(img, img.naturalWidth, img.naturalHeight); }
+  catch (e) { tried.push('data link: ' + (e.message || e.name)); }
+  // 3) as a blob: link in an <img>
+  try { const u = URL.createObjectURL(file); try { const img = await loadImg(u); return toCanvas(img, img.naturalWidth, img.naturalHeight); } finally { URL.revokeObjectURL(u); } }
+  catch (e) { tried.push('blob link: ' + (e.message || e.name)); }
+  // 4) iPhone HEIC/HEIF photos: convert to JPEG first
+  if (depth === 0 && await looksHeic(file)) {
+    try {
+      let evalOk = true; try { new Function('return 1')(); } catch (e) { evalOk = false; }
+      if (!evalOk) throw new Error('this page does not allow the converter to run');
+      if (!window.heic2any) await loadScript(window.__HEIC_URL || HEIC_URL);
+      const out = await Promise.race([
+        window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.92 }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('conversion took too long')), 15000)),
+      ]);
+      return await decodeImage(Array.isArray(out) ? out[0] : out, 1);
+    } catch (e) { tried.push('HEIC: ' + (e.message || e)); }
+  }
+  const err = new Error(tried.join(' | '));
+  err.heic = depth === 0 && await looksHeic(file);
+  throw err;
+}
+// turn = number of quarter turns clockwise
+function rotateImageData(d, turn) {
+  const w = d.width, h = d.height, W = turn % 2 ? h : w, H = turn % 2 ? w : h;
+  const out = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let X, Y;
+    if (turn === 1) { X = h - 1 - y; Y = x; } else if (turn === 2) { X = w - 1 - x; Y = h - 1 - y; } else { X = y; Y = w - 1 - x; }
+    const i = (y * w + x) * 4, o = (Y * W + X) * 4;
+    out[o] = d.data[i]; out[o + 1] = d.data[i + 1]; out[o + 2] = d.data[i + 2]; out[o + 3] = 255;
+  }
+  return { width: W, height: H, data: out };
+}
+function dataURLtoBlob(u) {
+  const [head, b64] = u.split(','); const bin = atob(b64); const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: (head.match(/:(.*?);/) || [])[1] || 'image/jpeg' });
+}
+async function prepareImage(file) {
+  const { cv, data } = await decodeImage(file);
+  // a smaller JPEG copy for the preview and for "Read with Claude"
+  const k = Math.min(1, 1600 / Math.max(cv.width, cv.height));
+  const small = document.createElement('canvas');
+  small.width = Math.round(cv.width * k); small.height = Math.round(cv.height * k);
+  small.getContext('2d').drawImage(cv, 0, 0, small.width, small.height);
+  const url = small.toDataURL('image/jpeg', 0.9);
+  let blob = null;
+  try { blob = await new Promise(res => small.toBlob(res, 'image/jpeg', 0.9)); } catch (e) {}
+  if (!blob) blob = dataURLtoBlob(url);
+  return { url, blob, data };
+}
+
+const PROMPT = `You are reading a screenshot of a "Water Sort" colour-sorting puzzle (tubes filled with stacked layers of coloured liquid).
+
+Return ONLY a JSON object, no prose, in exactly this shape:
+{"capacity": 4, "colors": [{"name": "red", "hex": "#d0302a"}], "rows": [[["red", "dark green", "pink", "?"], ["green", "?"]], [["blue", "?"], []]], "level": "Level 5"}
+"rows" is the list of rows of tubes exactly as laid out on screen (top row first); each row is the list of its tubes from left to right; each tube is the list of its layers.
+
+Rules:
+1. List EVERY tube, keeping the on-screen layout: one entry in "rows" per horizontal row of tubes, top row first, tubes left to right inside each row. Tube and row counts vary by level, and rows can have different lengths.
+2. For each tube, list its layers from the TOP of the tube down to the BOTTOM.
+3. A visible layer is a colour name. A hidden layer is "?". Games show hidden layers either as one "?" per layer, or as ONE big "?" over the whole hidden part of the tube. Always output one "?" per hidden LAYER: if one "?" covers several layers, work out how many from its height compared with a visible layer's height (a tube that looks full holds "capacity" layers, so its hidden part is capacity minus its visible layers). Empty space at the top of a tube is NOT a layer. A completely empty tube is [].
+4. "capacity" is how many layers a full tube holds. Count the layer slots of a full tube, hidden "?" slots included.
+5. "colors" lists each distinct liquid colour once, with a short unique name and its hex as it appears. Similar shades are DIFFERENT colours: tell apart dark green vs light green, red vs dark red / maroon / crimson, pink vs magenta, magenta vs purple, blue vs indigo/purple, orange vs brown vs yellow, light blue vs blue. Use exactly the same name for the same colour everywhere.
+6. Self-check before answering: in this puzzle every colour appears exactly "capacity" times in total, but some colours may be completely hidden behind "?" (list only colours you can actually see). So: the visible count of each colour must be at most capacity, and the number of "?" must be at least the sum over visible colours of (capacity minus visible count), with any surplus a whole multiple of capacity (fully hidden colours). If your reading breaks this, look again at the most similar shades and fix it.
+7. Ignore the background, decorations, buttons and the level title (except to fill "level").`;
+
+function parseJSON(text) {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('no JSON in the answer');
+  return JSON.parse(text.slice(a, b + 1));
+}
+function toBoard(j) {
+  const colors = [], idx = new Map();
+  const norm = s => String(s).trim().toLowerCase();
+  (j.colors || []).forEach(c => { const n = norm(c.name); if (!n || idx.has(n)) return; idx.set(n, colors.length); colors.push({ name: n, hex: /^#[0-9a-f]{6}$/i.test(c.hex || '') ? c.hex : FALLBACK[colors.length % FALLBACK.length] }); });
+  let rawTubes, rows;
+  if (Array.isArray(j.rows) && j.rows.length) {
+    const rr = j.rows.filter(Array.isArray).map(r => r.filter(Array.isArray));
+    rawTubes = rr.flat(); rows = rr.map(r => r.length).filter(n => n > 0);
+  } else { rawTubes = j.tubes || []; rows = null; }
+  const tubes = rawTubes.map(t => (Array.isArray(t) ? t : []).slice().reverse().map(x => {
+    const n = norm(x);
+    if (n === '?' || n === 'hidden' || n === 'unknown') return -1;
+    if (!idx.has(n)) { idx.set(n, colors.length); colors.push({ name: n, hex: FALLBACK[colors.length % FALLBACK.length] }); }
+    return idx.get(n);
+  }));
+  let capacity = parseInt(j.capacity, 10) || 4;
+  capacity = Math.max(capacity, ...tubes.map(t => t.length));
+  const board = { capacity, colors, tubes, rows, label: j.level ? String(j.level) : null };
+  fixRows(board);
+  normalizeColours(board);
+  return board;
+}
+function boardToJSON(b) {
+  fixRows(b);
+  const named = b.tubes.map(t => t.slice().reverse().map(c => c < 0 ? '?' : b.colors[c].name));
+  const rows = []; let i = 0;
+  b.rows.forEach(n => { rows.push(named.slice(i, i + n)); i += n; });
+  return JSON.stringify({ capacity: b.capacity, colors: b.colors.filter(c => !c.unseen), rows });
+}
+
+async function readScreenshot() {
+  if (!S.imageBlob) return;
+  updateClaudeBtn();
+  const cached = cachedReading(S.imageHash);
+  if (cached && cached.tubes) {
+    planToken++;
+    S.board = cached; setStart(cached); S.plan = null; S.idx = 0; S.history = []; save();
+    setStatus('ok', () => t('rd.same') + (S.claude ? t('rd.sameClaude') : ''));
+    render(); await replan(); return;
+  }
+  // 1) read it here, from the pixels: no AI, no network
+  planToken++;
+  S.plan = null; S.idx = 0; S.history = [];
+  setStatus('busy', t('rd.reading'));
+  await new Promise(r => setTimeout(r, 30));
+  let r;
+  const t0 = performance.now();
+  try { r = readTubesFromImage(S.imageData); } catch (e) { r = { ok: false, reason: String(e && e.message || e) }; }
+  // a sideways or upside-down picture: try the other three turns and keep the reading that adds up
+  const goodness = x => { if (!x || !x.ok) return -1; const b = toBoard(x); return (analyse(b).problems.length ? 0 : 1000) + b.tubes.length; };
+  if (goodness(r) < 1000) {
+    for (const turn of [1, 3, 2]) {
+      try { const rr = readTubesFromImage(rotateImageData(S.imageData, turn)); if (goodness(rr) > goodness(r)) r = rr; } catch (e) {}
+    }
+  }
+  const ms = Math.round(performance.now() - t0);
+  const viaClaude = () => S.claude ? t('rd.orClaude') : '';
+  if (!r.ok) {
+    const reason = r.reason; setStatus('bad', () => t('rd.noTubes', { r: esc(reason), c: viaClaude() }));
+    render(); return;
+  }
+  const board = toBoard(r);
+  S.board = board; setStart(board); save();
+  const A = analyse(board);
+  if (A.problems.length) {
+    setStatus('warn', () => t('rd.problems', { n: board.tubes.length }) + probHTML(board) + t('rd.fixIt', { c: viaClaude() }));
+    S.plan = { ok: false, problems: A.problems }; render(); return;
+  }
+  keepReading(S.imageHash, JSON.parse(JSON.stringify(board)));
+  setStatus('ok', () => t('rd.ok', { ms }));
+  render();
+  await replan();
+}
+
+// 2) optional: ask Claude to read it (uses the viewer's Claude account)
+async function readWithClaude() {
+  if (!S.imageBlob) return;
+  const sample = await getSampler();
+  if (!sample) {
+    setStatus('bad', () => t('cl.none'));
+    return;
+  }
+  try {
+    const lim = sample.limits ? await sample.limits() : { images: true };
+    if (lim && lim.images === false) { setStatus('bad', () => t('cl.noImages')); return; }
+  } catch (e) {}
+  planToken++; // drop any plan still being worked out for the previous board
+  S.plan = null; S.idx = 0; S.history = [];
+  setStatus('busy', t('cl.reading'));
+  let board = null;
+  try {
+    const r1 = await sample(PROMPT, { images: [S.imageBlob], modelTier: 'complex',
+      onText: ({ text }) => setStatus('busy', `${t('cl.reading')} <span class="chip">${text.length}</span>`) });
+    board = toBoard(parseJSON(r1.text));
+    let A = analyse(board);
+    if (A.problems.length) {
+      setStatus('busy', t('cl.again'));
+      const fix = `${PROMPT}\n\nA previous reading of this same screenshot was:\n${boardToJSON(board)}\n\nIt fails these checks:\n- ${A.problems.join('\n- ')}\n\nLook at the screenshot again, especially similar shades and the "?" slots, and return the corrected JSON only.`;
+      const r2 = await sample(fix, { images: [S.imageBlob], modelTier: 'complex',
+        onText: ({ text }) => setStatus('busy', `${t('cl.check')} <span class="chip">${text.length}</span>`) });
+      const b2 = toBoard(parseJSON(r2.text));
+      if (analyse(b2).problems.length <= A.problems.length) board = b2;
+    }
+  } catch (e) {
+    const code = e && e.code, emsg = esc(e && e.message || e);
+    setStatus('bad', () => code === 'not_granted' ? t('cl.notGranted') : code === 'rate_limited' ? t('cl.rate') : t('cl.fail', { e: emsg })); return;
+  }
+  S.board = board; setStart(board); save();
+  if (!analyse(board).problems.length) keepReading(S.imageHash, JSON.parse(JSON.stringify(board)));
+  const A = analyse(board);
+  if (A.problems.length) {
+    setStatus('warn', () => t('cl.problems', { n: board.tubes.length }) + probHTML(board) + t('cl.compare'));
+    S.plan = { ok: false, problems: A.problems }; render(); return;
+  }
+  render();
+  await replan();
+}
+
+async function hashFile(file) {
+  let buf;
+  try { buf = await file.arrayBuffer(); } catch (e) { return null; }
+  try {
+    const d = await crypto.subtle.digest('SHA-256', buf);
+    return [...new Uint8Array(d)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
+  } catch (e) {
+    // no Web Crypto here (some sandboxed or file:// pages): a simple FNV-1a hash is enough for a cache key
+    const u = new Uint8Array(buf); let h1 = 0x811c9dc5, h2 = 0x01000193 ^ u.length;
+    for (let i = 0; i < u.length; i++) { h1 = Math.imul(h1 ^ u[i], 16777619); h2 = Math.imul(h2 ^ u[u.length - 1 - i], 16777619); }
+    return 'f' + (h1 >>> 0).toString(16) + (h2 >>> 0).toString(16) + u.length.toString(16);
+  }
+}
+// The same screenshot always gives the same board: its reading is kept in this browser.
+function cachedReading(h) { try { return h ? JSON.parse(localStorage.getItem('wss-read-' + h)) : null; } catch (e) { return null; } }
+function keepReading(h, board) {
+  try {
+    if (!h) return;
+    localStorage.setItem('wss-read-' + h, JSON.stringify(board));
+    const keys = JSON.parse(localStorage.getItem('wss-read-keys') || '[]').filter(k => k !== h); keys.push(h);
+    while (keys.length > 30) localStorage.removeItem('wss-read-' + keys.shift());
+    localStorage.setItem('wss-read-keys', JSON.stringify(keys));
+  } catch (e) {}
+}
+async function takeFile(file) {
+  if (!file) return;
+  const okType = !/^(text|video|audio)\//.test(file.type || '') && !/(pdf|zip|json|msword|officedocument)/.test(file.type || '');
+  if (!okType) { const f = esc(file.type || file.name || '?'); setStatus('bad', () => t('f.notImage', { f })); return; }
+  closeSheet();
+  setStatus('busy', t('f.opening'));
+  try {
+    const { url, blob, data } = await prepareImage(file);
+    S.imageData = data;
+    S.imageHash = await hashFile(file);
+    S.imageUrl = url; S.imageBlob = blob;
+    $('thumb').style.backgroundImage = `url("${url}")`; $('thumb').textContent = '';
+    $('drop-title').textContent = t('uploadAnother');
+    $('shot').src = url; $('btn-shot').hidden = false;
+  } catch (e) {
+    const why = esc(e && e.message || e);
+    const heic = e && e.heic, tiff = /tiff?$/i.test(file.name || '');
+    setStatus('bad', () => heic ? t('f.heic', { w: why })
+      : t('f.cantOpen', { x: tiff ? t('f.tiff') : '' }) + `<br><small style="color:var(--muted)">${t('f.details', { w: why })}</small>`);
+    return;
+  }
+  readScreenshot();
+}
+$('file').addEventListener('change', e => { takeFile(e.target.files[0]); e.target.value = ''; });
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => takeFile(e.dataTransfer.files[0]));
+document.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragging'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+document.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('dragging'); if (e.dataTransfer && e.dataTransfer.files[0] && !drop.contains(e.target)) takeFile(e.dataTransfer.files[0]); });
+document.addEventListener('paste', e => {
+  const items = [...((e.clipboardData || {}).items || [])];
+  const item = items.find(i => i.kind === 'file' && (i.type.startsWith('image/') || !i.type));
+  if (item) takeFile(item.getAsFile());
+});
+$('btn-shot').onclick = () => { const s = $('shot'); s.hidden = !s.hidden; $('btn-shot').textContent = t(s.hidden ? 'showShot' : 'hideShot'); };
+$('btn-reread').onclick = () => readWithClaude();
+
+if (window.__WSS_DEBUG) window.__wss = S; // test hook, off for normal use
+// ---------- start ----------
+const saved = load();
+S.board = { capacity: 4, colors: [], tubes: [[], [], []], rows: [3], label: null };
+// chat apps' built-in browsers often can't open the photo picker
+if (/Telegram|Instagram|FBAN|FBAV|Line\/|MicroMessenger|Snapchat|; wv\)/i.test(navigator.userAgent || '')) $('inapp').hidden = false;
+const langSel = $('lang');
+LANGS.forEach(([code, label]) => { const o = document.createElement('option'); o.value = code; o.textContent = label; langSel.appendChild(o); });
+langSel.value = LANG;
+langSel.onchange = () => {
+  LANG = langSel.value; try { localStorage.setItem('wss-lang', LANG); } catch (e) {}
+  applyStatic(); render(); if (statusFn) setStatus(statusFn[0], statusFn[1]);
+};
+applyStatic();
+render();
+if (saved && saved.tubes && saved.tubes.some(x => x.length)) {
+  setStatus('ok', () => `${t('restore')} <button class="btn" type="button" id="btn-restore">${t('restoreBtn')}</button>`);
+}
+document.addEventListener('click', e => {
+  if (e.target && e.target.id === 'btn-restore') {
+    S.board = saved; S.history = [];
+    try { const st = JSON.parse(localStorage.getItem('wss-start')); if (st && st.b) { S.startBoard = st.b; S.revealed = st.r || {}; S.moves = st.m || 0; } } catch (err) {}
+    updateRestartBtn(); render(); replan();
+  }
+});
+$('btn-restart').onclick = askStartOver;
+getSampler().then(sm => { S.claude = !!sm; updateClaudeBtn(); });
+document.documentElement.classList.add('js-ok');
+window.__wss = S;   // for automated tests
+// works offline and installs to the home screen when served from a real website (not inside claude.ai, not as a local file)
+try { if (location.protocol === 'https:' && window.top === window && 'serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}   // everything started: hide the warning, show the tools
+})();
+</script>
+</body>
+</html>
