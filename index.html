@@ -91,7 +91,7 @@ body.dragging .drop { outline: 2px dashed var(--accent); outline-offset: 3px; }
 .chip { font-family: var(--mono); font-size: 12px; padding: 3px 8px; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; }
 .chip b { color: var(--ink); font-weight: 500; }
 .rack { display: grid; gap: 32px; padding: 28px 0 4px; --gap: 14px; }
-.rrow { display: flex; flex-wrap: nowrap; justify-content: center; gap: var(--gap); }
+.rrow { display: flex; flex-wrap: nowrap; justify-content: center; align-items: flex-end; gap: var(--gap); }
 .tip { position: fixed; z-index: 20; background: #0b1013; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; display: grid; gap: 6px; min-width: 170px; box-shadow: 0 8px 24px rgba(0,0,0,.5); pointer-events: none; }
 .tip .h { font-family: var(--display); font-weight: 600; font-size: 14px; }
 .tip .o { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: center; }
@@ -220,7 +220,7 @@ summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .bpair { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .barrow { font-size: 22px; color: var(--muted); font-family: var(--display); }
 .mini { display: grid; gap: 6px; }
-.mrow { display: flex; gap: 3px; justify-content: center; }
+.mrow { display: flex; gap: 3px; justify-content: center; align-items: flex-end; }
 .mt { display: grid; justify-items: center; gap: 1px; }
 .mk { height: 12px; font-size: 12px; line-height: 12px; font-weight: 700; }
 .mk.up { color: var(--accent); } .mk.dn { color: var(--to); }
@@ -333,6 +333,12 @@ summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 const LANGS = [['en', 'English'], ['tr', 'Türkçe'], ['ru', 'Русский'], ['zh', '中文']];
 const I18N = {
 en: {
+  'size.one': '1 layer',
+  'sh.sizeTitle': 'How big is the new tube?',
+  'sh.sizeText': 'Pick how many layers it holds. The extra tube from the booster is usually smaller than the others.',
+  'size.full': '{n} layers · full size',
+  'size.booster': '{n} layers · booster',
+  'size.n': '{n} layers',
   'btn.restart': 'Start over',
   'sh.restartTitle': 'Start the level over?',
   'sh.restartText': 'This goes back to the board from your screenshot. {n} hidden layers were uncovered since then. How should they look?',
@@ -427,6 +433,12 @@ en: {
   'prob.over': 'tube {t} has {n} layers (max {k})', 'prob.top': 'tube {t}: top layer is hidden',
 },
 tr: {
+  'size.one': '1 katman',
+  'sh.sizeTitle': 'Yeni tüp ne kadar büyük?',
+  'sh.sizeText': 'Kaç katman aldığını seçin. Güçlendiriciden gelen ek tüp genelde diğerlerinden küçüktür.',
+  'size.full': '{n} katman · tam boy',
+  'size.booster': '{n} katman · güçlendirici',
+  'size.n': '{n} katman',
   'btn.restart': 'Baştan başla',
   'sh.restartTitle': 'Bölüme baştan başlansın mı?',
   'sh.restartText': 'Ekran görüntünüzdeki tahtaya geri döner. O zamandan beri {n} gizli katman açıldı. Nasıl görünsünler?',
@@ -521,6 +533,12 @@ tr: {
   'prob.over': 'tüp {t} içinde {n} katman var (en fazla {k})', 'prob.top': 'tüp {t}: en üst katman gizli',
 },
 ru: {
+  'size.one': '1 слой',
+  'sh.sizeTitle': 'Какого размера новая колба?',
+  'sh.sizeText': 'Выберите, сколько слоёв она вмещает. Дополнительная колба из бонуса обычно меньше остальных.',
+  'size.full': 'Слоёв: {n} · полный размер',
+  'size.booster': 'Слоёв: {n} · бонус',
+  'size.n': 'Слоёв: {n}',
   'btn.restart': 'Начать заново',
   'sh.restartTitle': 'Начать уровень заново?',
   'sh.restartText': 'Поле вернётся к виду с вашего скриншота. С тех пор открыто скрытых слоёв: {n}. Как их показать?',
@@ -615,6 +633,12 @@ ru: {
   'prob.over': 'в пробирке {t} слоёв: {n} (максимум {k})', 'prob.top': 'пробирка {t}: верхний слой скрыт',
 },
 zh: {
+  'size.one': '1 层',
+  'sh.sizeTitle': '新试管有多大？',
+  'sh.sizeText': '选择它能装几层。道具给的额外试管通常比其他试管小。',
+  'size.full': '{n} 层 · 标准大小',
+  'size.booster': '{n} 层 · 道具试管',
+  'size.n': '{n} 层',
   'btn.restart': '重新开始',
   'sh.restartTitle': '要重新开始这一关吗？',
   'sh.restartText': '将回到截图中的盘面。之后已翻开 {n} 个隐藏层，要怎么显示它们？',
@@ -1061,6 +1085,15 @@ if (typeof module !== 'undefined') module.exports = { readTubesFromImage };
 const HID = 64;
 // Search effort is measured in positions examined, never in seconds, so every device gives the same answer.
 let WORK = 0;
+// Tube sizes. Normally every tube holds K layers (K = layers of each colour). A tube added with another
+// size is listed in CAPS by tube index (tubes never change places, so the index is stable).
+let CAPS = null, CAPK = 0;
+function tubeCap(j, K) { return CAPS && CAPS[j] != null ? CAPS[j] : K; }
+function setCaps(board) {
+  const s = board.sizes, K = board.capacity;
+  CAPK = K;
+  CAPS = Array.isArray(s) && s.some(x => x != null && x !== K) ? Array.from({ length: Math.max(board.tubes.length, s.length) }, (_, i) => (s[i] != null ? s[i] : K)) : null;
+}
 
 function topRun(t) {
   const n = t.length;
@@ -1088,8 +1121,9 @@ function isWon(tubes, K) {
 
 function genMoves(tubes, K) {
   const res = [];
-  let firstEmpty = -1;
-  for (let j = 0; j < tubes.length; j++) if (!tubes[j].length) { firstEmpty = j; break; }
+  // empty tubes of the same size are interchangeable: only the first one of each size is tried
+  const firstEmpty = new Map();
+  for (let j = 0; j < tubes.length; j++) if (!tubes[j].length && !firstEmpty.has(tubeCap(j, K))) firstEmpty.set(tubeCap(j, K), j);
   for (let i = 0; i < tubes.length; i++) {
     const s = tubes[i], n = s.length;
     if (!n) continue;
@@ -1100,12 +1134,12 @@ function genMoves(tubes, K) {
     if (pure && n === K) continue; // finished tube
     for (let j = 0; j < tubes.length; j++) {
       if (j === i) continue;
-      const d = tubes[j], m = d.length;
+      const d = tubes[j], m = d.length, cj = tubeCap(j, K);
       if (m === 0) {
-        if (j !== firstEmpty || pure) continue;
-        res.push([i, j, run, 0]);
-      } else if (m < K && d[m - 1] === c) {
-        const amt = Math.min(run, K - m);
+        if (firstEmpty.get(cj) !== j || (pure && cj === tubeCap(i, K))) continue;
+        res.push([i, j, Math.min(run, cj), 0]);
+      } else if (m < cj && d[m - 1] === c) {
+        const amt = Math.min(run, cj - m);
         // score: joining same colour is good; finishing a tube is great
         let score = 2 + amt;
         if (m + amt === K && topRun(d) === m) score += 5;
@@ -1132,7 +1166,7 @@ function applyMove(tubes, mv) {
 
 function keyOf(tubes) {
   const parts = new Array(tubes.length);
-  for (let i = 0; i < tubes.length; i++) parts[i] = String.fromCharCode.apply(null, tubes[i]);
+  for (let i = 0; i < tubes.length; i++) parts[i] = (CAPS ? String.fromCharCode(200 + tubeCap(i, CAPK)) : '') + String.fromCharCode.apply(null, tubes[i]);
   parts.sort();
   return parts.join('\u00c8');
 }
@@ -1245,7 +1279,8 @@ function solvableDFS(start, K, limit = 25000) {
 // room to manoeuvre. Hidden colours are never consulted when choosing.
 function visScore(tubes, K) {
   let score = 0;
-  for (const t of tubes) {
+  for (let ti = 0; ti < tubes.length; ti++) {
+    const t = tubes[ti];
     if (!t.length) { score += 6; continue; }
     let seg = 0, prev = -1, hiddenBelow = 0;
     for (let k = 0; k < t.length; k++) {
@@ -1256,7 +1291,7 @@ function visScore(tubes, K) {
     score -= seg;
     const run = topRun(t);
     if (run === t.length && !hiddenBelow) score += t.length === K ? 3 : 1;   // clean tube
-    score += (K - t.length) * 0.5;                                          // free space
+    score += (tubeCap(ti, K) - t.length) * 0.5;                                          // free space
   }
   return score;
 }
@@ -1303,6 +1338,7 @@ function rollout(state, K, nodeLimit = 300, maxSteps = 60) {
 // ---------- belief over hidden cells ----------
 
 function analyse(board) {
+  setCaps(board);
   const K = board.capacity;
   const C = board.colors.length;
   const count = new Array(C).fill(0);
@@ -1315,7 +1351,7 @@ function analyse(board) {
   missing.forEach((m, c) => { if (m < 0) problems.push(`${board.colors[c].name} appears ${count[c]} times (max ${K})`); });
   const totalMissing = missing.reduce((a, b) => a + Math.max(0, b), 0);
   if (totalMissing !== hidden.length) problems.push(`${hidden.length} hidden layers but ${totalMissing} missing colour layers`);
-  board.tubes.forEach((t, i) => { if (t.length > K) problems.push(`tube ${i + 1} has ${t.length} layers (max ${K})`); });
+  board.tubes.forEach((t, i) => { if (t.length > tubeCap(i, K)) problems.push(`tube ${i + 1} has ${t.length} layers (max ${tubeCap(i, K)})`); });
   board.tubes.forEach((t, i) => { if (t.length && t[t.length - 1] < 0) problems.push(`tube ${i + 1}: top layer is hidden`); });
   return { K, C, count, missing, hidden, problems };
 }
@@ -1382,7 +1418,7 @@ const mvKey = p => p.map(m => m[0] + '>' + m[1]).join(' ');
 // from the planner on purpose: a "can't be won" verdict is only shown as proved when this search has
 // run out of positions. Returns win: true / false (proved) / null (too big to finish).
 function exhaustive(start, K, cap) {
-  const key = t => t.map(x => x.join(',')).sort().join('|');
+  const key = t => t.map((x, j) => (CAPS ? tubeCap(j, K) + ':' : '') + x.join(',')).sort().join('|');
   const first = start.map(x => x.map(c => c & ~HID));
   const seen = new Set([key(first)]), stack = [first];
   let best = 0;
@@ -1399,8 +1435,9 @@ function exhaustive(start, K, cap) {
       for (let j = 0; j < t.length; j++) {
         if (i === j) continue;
         const d = t[j];
-        if (d.length >= K || (d.length && d[d.length - 1] !== c)) continue;
-        const n = Math.min(run, K - d.length);
+        const cj = tubeCap(j, K);
+        if (d.length >= cj || (d.length && d[d.length - 1] !== c)) continue;
+        const n = Math.min(run, cj - d.length);
         const nt = t.slice(); nt[i] = s.slice(0, s.length - n); nt[j] = d.concat(s.slice(s.length - n));
         const k = key(nt);
         if (seen.has(k)) continue;
@@ -1599,7 +1636,12 @@ function plan(board, opts = {}) {
   board.tubes.forEach(t => t.forEach(c => { if (c >= 0 && !seen.has(c)) { seen.add(c); order.push(c); } }));
   board.colors.forEach((_, c) => { if (!seen.has(c)) order.push(c); });
   const toCanon = []; order.forEach((c, i) => { toCanon[c] = i; });
-  const cb = { capacity: board.capacity, colors: order.map(c => board.colors[c]), tubes: board.tubes.map(t => t.map(c => c < 0 ? c : toCanon[c])) };
+  let sizes = board.sizes;
+  if (opts.extraEmpty && opts.extraSize && opts.extraSize !== board.capacity) {
+    sizes = board.tubes.map((_, i) => (board.sizes && board.sizes[i] != null ? board.sizes[i] : null));
+    for (let e = 0; e < opts.extraEmpty; e++) sizes.push(opts.extraSize);
+  }
+  const cb = { capacity: board.capacity, sizes, colors: order.map(c => board.colors[c]), tubes: board.tubes.map(t => t.map(c => c < 0 ? c : toCanon[c])) };
   const r = planCore(cb, opts);
   const back = c => (c >= 0 && c < order.length ? order[c] : c);
   const fixMoves = ms => ms && ms.forEach(m => { m.color = back(m.color); if (m.reveal && m.reveal.color >= 0) m.reveal.color = back(m.reveal.color); });
@@ -1892,6 +1934,8 @@ function normalizeColours(b) {
   }
   return b;
 }
+// a tube's size: normally the board's capacity; a tube added smaller (like the game's booster tube) keeps its own
+function sizeOf(b, i) { return b.sizes && b.sizes[i] != null ? b.sizes[i] : b.capacity; }
 function rowOf(b, t) { let i = 0; for (let r = 0; r < b.rows.length; r++) { i += b.rows[r]; if (t < i) return r; } return b.rows.length - 1; }
 
 const S = { board: null, plan: null, idx: 0, history: [], editing: false, imageBlob: null, imageUrl: null, planning: false, seq: 0 };
@@ -1922,7 +1966,7 @@ function runPlan(board, opts) {
       e.data.error ? reject(new Error(e.data.error)) : resolve(e.data.result);
     };
     w.addEventListener('message', on);
-    w.postMessage({ id, board: { capacity: board.capacity, colors: board.colors, tubes: board.tubes }, opts });
+    w.postMessage({ id, board: { capacity: board.capacity, sizes: board.sizes, colors: board.colors, tubes: board.tubes }, opts });
   });
 }
 
@@ -1940,7 +1984,7 @@ function problemList(b) {
   A.missing.forEach((m, c) => { if (m < 0) out.push(t('prob.tooMany', { c: colourLabel(b.colors[c].name), n: A.count[c], k: K })); });
   const totalMissing = A.missing.reduce((a, x) => a + Math.max(0, x), 0);
   if (totalMissing !== A.hidden.length) out.push(t('prob.count', { h: A.hidden.length, m: totalMissing }));
-  b.tubes.forEach((tb, i) => { if (tb.length > K) out.push(t('prob.over', { t: i + 1, n: tb.length, k: K })); });
+  b.tubes.forEach((tb, i) => { if (tb.length > sizeOf(b, i)) out.push(t('prob.over', { t: i + 1, n: tb.length, k: sizeOf(b, i) })); });
   b.tubes.forEach((tb, i) => { if (tb.length && tb[tb.length - 1] < 0) out.push(t('prob.top', { t: i + 1 })); });
   return out;
 }
@@ -2026,7 +2070,7 @@ function renderBoard() {
     if (mv && mv.from === i) html += `<span class="tag">${t('tag.from')}</span>`;
     if (mv && mv.to === i) html += `<span class="tag">${t('tag.to')}</span>`;
     html += '<div class="glass">';
-    for (let k = 0; k < b.capacity; k++) {
+    for (let k = 0; k < sizeOf(b, i); k++) {
       const c = tb[k];
       if (k >= tb.length) { html += `<div class="cell slot" data-t="${i}" data-k="${k}"></div>`; continue; }
       if (c < 0) {
@@ -2154,7 +2198,7 @@ function pourSim(tubes, m, K) {
   }
   return t;
 }
-function miniBoard(tubes, rows, K, from, to, rev) {
+function miniBoard(tubes, rows, b, from, to, rev) {
   let html = '<div class="mini">', i = 0;
   rows.forEach(n => {
     html += '<div class="mrow">';
@@ -2165,7 +2209,7 @@ function miniBoard(tubes, rows, K, from, to, rev) {
       tubes[i].forEach(x => {
         cells += x.c < 0 ? '<span class="mc h">?</span>' : `<span class="mc${x.g ? ' g' : ''}" style="background:${colorOf(x.c)}"></span>`;
       });
-      html += `<div class="mt${cls}">${mk}<div class="mg" style="height:${K * 8 + 4}px">${cells}</div><span class="mn">${i + 1}</span></div>`;
+      html += `<div class="mt${cls}">${mk}<div class="mg" style="height:${sizeOf(b, i) * 8 + 4}px">${cells}</div><span class="mn">${i + 1}</span></div>`;
     }
     html += '</div>';
   });
@@ -2179,11 +2223,11 @@ function routeBoards() {
   let cur = b.tubes.map(t => t.map(c => ({ c, g: false })));
   let html = '';
   route.forEach((m, i) => {
-    const after = pourSim(cur, m, K);
+    const after = pourSim(cur, m, sizeOf(b, m.to));
     const state = i < S.idx ? ' past' : i === S.idx ? ' cur' : '';
     const rv = m.reveal ? ` <span class="rv">${esc(t('boards.uncovers', { t: m.reveal.tube + 1 }))}${m.reveal.color >= 0 ? esc(t('boards.guess', { c: nameOf(m.reveal.color), x: S.board.colors[m.reveal.color] && S.board.colors[m.reveal.color].unseen ? t('boards.notOnScreen') : '' })) : ''}</span>` : '';
     html += `<div class="bline${state}"><div class="bhead"><span class="n">${i + 1}</span>${sw(m.color)} ${esc(nameOf(m.color))}${m.amount > 1 ? ' ×' + m.amount : ''} · ${m.from + 1} → ${m.to + 1}${rv}</div>` +
-      `<div class="bpair">${miniBoard(cur, rows, K, m.from, m.to, -1)}<span class="barrow" aria-label="result">→</span>${miniBoard(after, rows, K, -1, -1, m.reveal ? m.reveal.tube : -1)}</div></div>`;
+      `<div class="bpair">${miniBoard(cur, rows, b, m.from, m.to, -1)}<span class="barrow" aria-label="result">→</span>${miniBoard(after, rows, b, -1, -1, m.reveal ? m.reveal.tube : -1)}</div></div>`;
     cur = after;
   });
   return html;
@@ -2210,7 +2254,7 @@ async function replan() {
     const A = analyse(S.board);
     let p = await runPlan(S.board, {});
     if (p.ok && !p.solvable && !isSolved()) {
-      const p2 = await runPlan(S.board, { extraEmpty: 1 });
+      const p2 = await runPlan(S.board, { extraEmpty: 1, extraSize: boosterSize() });
       p.withExtra = !!(p2.ok && p2.solvable);
       p.extraGuaranteed = !!p2.guaranteed;
       p.extraRate = p2.robustness;
@@ -2236,7 +2280,7 @@ function undo() {
   const o = JSON.parse(h); S.board = o.board; S.plan = o.plan; S.idx = o.idx; S.planBoard = o.planBoard; if (o.moves !== undefined) { S.moves = o.moves; S.revealed = o.revealed || {}; } save(); render();
 }
 function pour(board, from, to) {
-  const s = board.tubes[from], d = board.tubes[to], K = board.capacity;
+  const s = board.tubes[from], d = board.tubes[to], K = sizeOf(board, to);
   const c = s[s.length - 1]; if (c === undefined || c < 0) return -1;
   let run = 0; while (run < s.length && s[s.length - 1 - run] === c) run++;
   const amt = Math.min(run, K - d.length);
@@ -2346,6 +2390,7 @@ function deleteTube(t) {
   const r = rowOf(S.board, t);
   S.board.rows[r]--; S.board.rows = S.board.rows.filter(x => x > 0);
   S.board.tubes.splice(t, 1);
+  if (S.board.sizes) S.board.sizes.splice(t, 1);
 }
 // colours on the board, then common colours you can add with one tap
 function colourOptions() {
@@ -2424,10 +2469,25 @@ $('btn-addcolor').onclick = () => {
   const name = $('new-name').value.trim() || t('colourN', { n: S.board.colors.length + 1 });
   S.board.colors.push({ name, hex: $('new-hex').value }); $('new-name').value = ''; editedSoon();
 };
-$('btn-addtube').onclick = () => {
-  if (!S.board) return; snapshot(); fixRows(S.board);
+// size of the game's extra-tube booster (it is smaller than a normal tube); remembered from the last time
+function boosterSize() {
+  let n = 2; try { n = parseInt(localStorage.getItem('wss-booster'), 10) || 2; } catch (e) {}
+  return Math.max(1, Math.min(n, S.board ? S.board.capacity : 4));
+}
+function addTube(size) {
+  snapshot(); fixRows(S.board);
   const r = S.board.rows; if (r[r.length - 1] >= 7) r.push(1); else r[r.length - 1]++;
-  S.board.tubes.push([]); save(); replan();
+  const n = S.board.tubes.length;
+  S.board.sizes = Array.from({ length: n }, (_, i) => (S.board.sizes && S.board.sizes[i] != null ? S.board.sizes[i] : null));
+  S.board.tubes.push([]); S.board.sizes.push(size === S.board.capacity ? null : size);
+  if (size < S.board.capacity) try { localStorage.setItem('wss-booster', String(size)); } catch (e) {}
+  save(); replan();
+}
+$('btn-addtube').onclick = () => {
+  if (!S.board) return;
+  const K = S.board.capacity, small = boosterSize(), acts = [];
+  for (let n = K; n >= 1; n--) acts.push({ label: n === K ? t('size.full', { n }) : n === small ? t('size.booster', { n }) : n === 1 ? t('size.one') : t('size.n', { n }), fn: () => addTube(n) });
+  openSheet({ title: t('sh.sizeTitle'), text: t('sh.sizeText'), options: [], actions: acts });
 };
 
 // ---------- screenshot reading (Claude vision) ----------
